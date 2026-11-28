@@ -1561,7 +1561,336 @@
     updateUI();
   </script>
 
-  <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
+ <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
+    <script>
+    var urlServidor = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? ('http://' + (window.location.hostname || 'localhost') + ':3000')
+      : window.location.origin;
+
+    var socket = io(urlServidor, {
+      transports: ['websocket', 'polling']
+    });
+
+    var modoSeleccionado = '1v1';
+    var salaActualCodigo = '';
+    var miSocketId = '';
+    var cantidadManoAnterior = 0;
+    var ultimaSala = null;
+    var ultimaMano = [];
+    var timerBannerCanto = null;
+    var cacheCartasPrecargadas = [];
+
+    function normalizarPalo(palo) {
+      var p = String(palo || '').toLowerCase().trim();
+      if (p === 'espadas' || p === 'espada') return 'espada';
+      if (p === 'bastos' || p === 'basto') return 'basto';
+      if (p === 'oros' || p === 'oro') return 'oro';
+      if (p === 'copas' || p === 'copa') return 'copa';
+      return p;
+    }
+
+    function obtenerRutasPosiblesCarta(carta) {
+      var num = String(carta.numero);
+      var paloSing = normalizarPalo(carta.palo);
+      var paloPlur = paloSing + 's';
+
+      return [
+        'Cartas/' + paloPlur + '_' + num + '.jpg',
+        'Cartas/' + paloPlur + '_' + num + '.png',
+        'Cartas/' + paloPlur + '_' + num + '.webp',
+        'Cartas/' + paloSing + '_' + num + '.jpg',
+        'Cartas/' + paloSing + '_' + num + '.png',
+        'Cartas/' + paloSing + '_' + num + '.webp',
+        'Cartas/' + num + '_' + paloPlur + '.jpg',
+        'Cartas/' + num + '_' + paloSing + '.jpg',
+        'Cartas/' + num + paloPlur.charAt(0).toUpperCase() + '.jpg',
+        'Cartas/' + num + paloSing.charAt(0).toUpperCase() + '.jpg'
+      ];
+    }
+
+    function precargarImagenesCartas() {
+      var numeros = ['1', '2', '3', '4', '5', '6', '7', '10', '11', '12'];
+      var palos = ['espada', 'basto', 'oro', 'copa'];
+      numeros.forEach(function(n) {
+        palos.forEach(function(p) {
+          var rutas = obtenerRutasPosiblesCarta({ numero: n, palo: p });
+          var img = new Image();
+          img.decoding = 'async';
+          img.src = rutas[0];
+          cacheCartasPrecargadas.push(img);
+        });
+      });
+    }
+    precargarImagenesCartas();
+
+    function crearElementoNaipe(carta, esChica) {
+      var div = document.createElement('div');
+      div.className = esChica ? 'naipe naipe-chica' : 'naipe';
+
+      var img = document.createElement('img');
+      img.decoding = 'sync';
+      img.alt = carta.numero + ' de ' + carta.palo;
+
+      var rutas = obtenerRutasPosiblesCarta(carta);
+      var indiceRuta = 0;
+
+      img.onerror = function() {
+        indiceRuta++;
+        if (indiceRuta < rutas.length) {
+          img.src = rutas[indiceRuta];
+        } else {
+          img.style.display = 'none';
+          div.innerHTML = '<div class="naipe-fallback">' +
+            '<div class="naipe-num">' + carta.numero + '</div>' +
+            '<div class="naipe-palo">' + carta.palo + '</div>' +
+            '</div>';
+        }
+      };
+
+      img.src = rutas[0];
+
+      div.appendChild(img);
+      return div;
+    }
+
+    function mostrarBannerCanto(titulo, subtitulo) {
+      var overlay = document.getElementById('bannerCantoOverlay');
+      var elTitulo = document.getElementById('bannerCantoTitulo');
+      var elSub = document.getElementById('bannerCantoSub');
+
+      elTitulo.textContent = titulo;
+      elSub.textContent = subtitulo || '';
+
+      overlay.classList.remove('oculto');
+      void overlay.offsetWidth;
+      overlay.classList.add('visible');
+
+      if (timerBannerCanto) {
+        clearTimeout(timerBannerCanto);
+      }
+
+      timerBannerCanto = setTimeout(function() {
+        overlay.classList.remove('visible');
+        setTimeout(function() {
+          if (!overlay.classList.contains('visible')) {
+            overlay.classList.add('oculto');
+          }
+        }, 260);
+      }, 1700);
+    }
+
+    function seleccionarModo(modo, btn) {
+      modoSeleccionado = modo;
+      var botones = document.querySelectorAll('.modo-btn');
+      for (var i = 0; i < botones.length; i++) {
+        botones[i].classList.remove('activo');
+      }
+      if (btn) btn.classList.add('activo');
+    }
+
+    function crearSala() {
+      var nombreInput = document.getElementById('nombreJugador').value.trim();
+      var nombre = nombreInput || 'Jugador 1';
+      socket.emit('crearSala', { nombre: nombre, modo: modoSeleccionado });
+    }
+
+    function unirseSala() {
+      var nombreInput = document.getElementById('nombreJugador').value.trim();
+      var codigoInput = document.getElementById('codigoSalaInput').value.trim().toUpperCase();
+      var nombre = nombreInput || 'Jugador 2';
+
+      if (!codigoInput) {
+        alert('Escribí el código de la sala para unirte.');
+        return;
+      }
+
+      socket.emit('unirseSala', { codigo: codigoInput, nombre: nombre });
+    }
+
+    function cantar(tipo) {
+      if (!salaActualCodigo) return;
+      socket.emit('cantar', { codigo: salaActualCodigo, tipo: tipo });
+    }
+
+    function responderCanto(acepta) {
+      if (!salaActualCodigo) return;
+      socket.emit('responderCanto', { codigo: salaActualCodigo, acepta: acepta });
+    }
+
+    function irAlMazo() {
+      if (!salaActualCodigo) return;
+      socket.emit('irAlMazo', { codigo: salaActualCodigo });
+    }
+
+    function pedirRevancha() {
+      if (!salaActualCodigo) return;
+      socket.emit('pedirRevancha', { codigo: salaActualCodigo });
+    }
+
+    function toggleMenu() {
+      var panel = document.getElementById('panelConexion');
+      panel.classList.toggle('oculto');
+    }
+
+    socket.on('connect', function() {
+      miSocketId = socket.id;
+      document.getElementById('estadoConexion').textContent = '● Conectado';
+      document.getElementById('estadoConexion').style.color = '#4ade80';
+    });
+
+    socket.on('disconnect', function() {
+      document.getElementById('estadoConexion').textContent = '● Sin conexión';
+      document.getElementById('estadoConexion').style.color = '#f87171';
+    });
+
+    socket.on('errorSala', function(mensaje) {
+      alert(mensaje);
+    });
+
+    socket.on('salaCreada', function(data) {
+      salaActualCodigo = data.codigo;
+      document.getElementById('codigoSalaInput').value = data.codigo;
+      document.getElementById('panelConexion').classList.add('oculto');
+    });
+
+    socket.on('tuMano', function(mano) {
+      ultimaMano = mano || [];
+      renderMano(ultimaMano, ultimaSala);
+    });
+
+    socket.on('eventoCanto', function(ev) {
+      if (!ev) return;
+      var quien = ev.porNombre || 'Un jugador';
+      if (ev.categoria === 'canto') {
+        mostrarBannerCanto(ev.texto || '¡CANTO!', 'Cantó ' + quien);
+      } else if (ev.categoria === 'respuesta') {
+        mostrarBannerCanto(ev.texto || 'RESPUESTA', 'Respondió ' + quien);
+      } else if (ev.categoria === 'mazo') {
+        mostrarBannerCanto('SE FUE AL MAZO', quien + ' se fue al mazo');
+      }
+    });
+
+    socket.on('actualizarSala', function(sala) {
+      ultimaSala = sala;
+      salaActualCodigo = sala.codigo;
+
+      document.getElementById('infoSala').textContent = 'SALA: ' + sala.codigo + ' (' + sala.modo + ')';
+      document.getElementById('puntosNos').textContent = sala.puntos.nosotros;
+      document.getElementById('puntosEllos').textContent = sala.puntos.ellos;
+
+      var turnoTxt = 'Esperando jugadores...';
+      if (sala.estado === 'jugando' && sala.jugadores[sala.turnoIndex]) {
+        var jTurno = sala.jugadores[sala.turnoIndex];
+        turnoTxt = 'Turno de: ' + jTurno.nombre + (jTurno.id === miSocketId ? ' (VOS)' : '');
+      } else if (sala.estado === 'finalizada') {
+        turnoTxt = 'Partida finalizada';
+      }
+      document.getElementById('turnoInfo').textContent = turnoTxt;
+
+      var listaJug = document.getElementById('listaJugadores');
+      listaJug.innerHTML = '';
+      for (var i = 0; i < sala.jugadores.length; i++) {
+        var j = sala.jugadores[i];
+        var item = document.createElement('div');
+        item.className = 'jugador-item';
+        var equipoLabel = j.equipo === 'nosotros' ? 'NOSOTROS' : 'ELLOS';
+        var manoLabel = j.seFueAlMazo ? ' · AL MAZO' : ' · ' + j.cartasRestantes + ' cartas';
+        item.textContent = j.nombre + ' [' + equipoLabel + ']' + manoLabel;
+        listaJug.appendChild(item);
+      }
+
+      var mesa = document.getElementById('cartasMesa');
+      mesa.innerHTML = '';
+      for (var k = 0; k < sala.cartasMesa.length; k++) {
+        var jugada = sala.cartasMesa[k];
+        var slot = document.createElement('div');
+        slot.className = 'carta-jugada-slot';
+
+        var naipeChico = crearElementoNaipe(jugada.carta, true);
+        var etiqueta = document.createElement('div');
+        etiqueta.className = 'carta-jugada-autor';
+        etiqueta.textContent = jugada.nombreJugador;
+
+        slot.appendChild(naipeChico);
+        slot.appendChild(etiqueta);
+        mesa.appendChild(slot);
+      }
+
+      renderMano(ultimaMano, sala);
+
+      var banner = document.getElementById('bannerCanto');
+      var btnSi = document.getElementById('btnResponderSi');
+      var btnNo = document.getElementById('btnResponderNo');
+
+      if (sala.cantoPendiente) {
+        var cp = sala.cantoPendiente;
+        var soyElQueCanto = (cp.porId === miSocketId);
+        var miEquipo = null;
+        for (var m = 0; m < sala.jugadores.length; m++) {
+          if (sala.jugadores[m].id === miSocketId) {
+            miEquipo = sala.jugadores[m].equipo;
+            break;
+          }
+        }
+        var esDeMiEquipo = (miEquipo && cp.equipo === miEquipo);
+
+        if (esDeMiEquipo || soyElQueCanto) {
+          banner.textContent = 'Esperando respuesta a ' + cp.tipo.toUpperCase() + '...';
+          btnSi.classList.add('oculto');
+          btnNo.classList.add('oculto');
+        } else {
+          banner.textContent = cp.porNombre + ' cantó ' + cp.tipo.toUpperCase() + ' (' + cp.puntosEnJuego + ' pts)';
+          btnSi.classList.remove('oculto');
+          btnNo.classList.remove('oculto');
+        }
+      } else {
+        banner.textContent = 'Sin cantos pendientes · Truco en juego: ' + sala.puntosTruco + ' pts';
+        btnSi.classList.add('oculto');
+        btnNo.classList.add('oculto');
+      }
+
+      var modalGanador = document.getElementById('modalGanador');
+      if (sala.estado === 'finalizada' && sala.ganador) {
+        var txtGanador = sala.ganador === 'nosotros'
+          ? '¡GANÓ EQUIPO NOSOTROS!'
+          : '¡GANÓ EQUIPO ELLOS!';
+        document.getElementById('textoGanador').textContent = txtGanador;
+        modalGanador.classList.remove('oculto');
+      } else {
+        modalGanador.classList.add('oculto');
+      }
+    });
+
+    function renderMano(mano, sala) {
+      var listaMano = mano || [];
+      var cont = document.getElementById('manoContainer');
+      var bloqueadoPorCanto = Boolean(sala && sala.cantoPendiente);
+
+      var firmaActual = listaMano.map(function(c) { return c.numero + '-' + c.palo; }).join('|');
+      if (cont.dataset.firmaMano === firmaActual && cont.children.length === listaMano.length) {
+        Array.prototype.forEach.call(cont.children, function(naipe) {
+          naipe.classList.toggle('bloqueada', bloqueadoPorCanto);
+        });
+        return;
+      }
+
+      cont.dataset.firmaMano = firmaActual;
+      cont.innerHTML = '';
+
+      listaMano.forEach(function(carta, index) {
+        var naipe = crearElementoNaipe(carta, false);
+        if (bloqueadoPorCanto) {
+          naipe.classList.add('bloqueada');
+        }
+        naipe.onclick = function() {
+          if (bloqueadoPorCanto) return;
+          socket.emit('jugarCarta', { codigo: salaActualCodigo, indiceCarta: index });
+        };
+        cont.appendChild(naipe);
+      });
+    }
+    </script>
+     <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
   <script>
    var urlServidor = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? ('http://' + (window.location.hostname || 'localhost') + ':3000')
