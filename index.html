@@ -1,1568 +1,513 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <link rel="manifest" href="manifest.json">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TRUCARDO</title>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <title>TRUCARDO — La App Oficial</title>
+  <script src="/socket.io/socket.io.js"></script>
   <style>
     * {
       box-sizing: border-box;
-      user-select: none;
+      margin: 0;
+      padding: 0;
       -webkit-tap-highlight-color: transparent;
     }
 
-    .trucardo-oculto {
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #e6dcc8;
+      background-image:
+        repeating-linear-gradient(
+          45deg,
+          rgba(166, 28, 28, 0.14) 0px,
+          rgba(166, 28, 28, 0.14) 14px,
+          rgba(255, 255, 255, 0.25) 14px,
+          rgba(255, 255, 255, 0.25) 28px,
+          rgba(24, 48, 88, 0.14) 28px,
+          rgba(24, 48, 88, 0.14) 42px
+        );
+      color: #1e293b;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .oculto {
       display: none !important;
     }
 
-    /* =====================================================
-       PANTALLA DE INTRO / CARGA INICIAL
-       ===================================================== */
-    .intro-screen {
-      position: fixed;
+    /* Barra superior */
+    .barra-superior {
+      position: sticky;
       top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: #0d1117;
+      z-index: 40;
       display: flex;
-      flex-direction: column;
-      justify-content: center;
+      justify-content: space-between;
       align-items: center;
-      z-index: 3000;
-      opacity: 1;
-      transition: opacity 0.6s ease-in-out;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    }
-
-    .intro-screen.fade-out {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    @keyframes introBurn {
-      0% {
-        transform: scale(0.8);
-        filter: drop-shadow(0 0 5px rgba(255, 69, 0, 0.2));
-        opacity: 0;
-      }
-      50% {
-        transform: scale(1.05);
-        filter: drop-shadow(0 0 25px rgba(255, 140, 0, 0.9));
-        opacity: 1;
-      }
-      100% {
-        transform: scale(1);
-        filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.6));
-        opacity: 1;
-      }
-    }
-
-    .intro-title {
-      font-size: 2.8rem;
-      font-weight: 900;
-      letter-spacing: 6px;
-      color: #f0f6fc;
-      text-transform: uppercase;
-      animation: introBurn 1.2s ease-out forwards;
-      text-align: center;
-    }
-
-    .intro-subtitle {
-      font-size: 0.8rem;
-      color: #fbbf24;
-      letter-spacing: 3px;
-      margin-top: 10px;
-      text-transform: uppercase;
-      opacity: 0.8;
-      animation: introBurn 1.4s ease-out forwards;
-    }
-
-    /* =====================================================
-       SELECTOR INICIAL: JUGAR TRUCO O SOLO ANOTAR PUNTOS
-       ===================================================== */
-    #selectorTrucardo {
-      position: fixed;
-      inset: 0;
-      z-index: 2000;
-      background: #0d1117;
-      color: #ffffff;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      gap: 18px;
-    }
-
-    #selectorTrucardo h1 {
-      font-size: 2.2rem;
-      font-weight: 900;
-      letter-spacing: 4px;
-      color: #f0f6fc;
-      text-transform: uppercase;
-      margin: 0;
-    }
-
-    #selectorTrucardo p {
-      font-size: 0.9rem;
-      color: #8b949e;
-      margin: 0;
-      text-align: center;
-    }
-
-    .selector-botones {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      width: 100%;
-      max-width: 320px;
-    }
-
-    .btn-elegir-modo {
-      border: 1px solid #30363d;
-      border-radius: 10px;
-      padding: 16px;
-      font-size: 1rem;
-      font-weight: 800;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      cursor: pointer;
-      color: #ffffff;
-      background: #161b22;
-      transition: transform 0.05s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .btn-elegir-modo:active {
-      transform: scale(0.97);
-    }
-
-    .btn-elegir-jugar {
-      border-color: #ea580c;
-      background: #1c1917;
-    }
-
-    .btn-elegir-anotar {
-      border-color: #f59e0b;
-      background: #161b22;
-    }
-
-    .btn-volver-selector {
-      position: fixed;
-      bottom: 10px;
-      right: 10px;
-      z-index: 1500;
-      background: #161b22;
-      color: #f0f6fc;
-      border: 1px solid #30363d;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* =====================================================
-       ESTILOS DEL ANOTADOR (RESPETADOS)
-       ===================================================== */
-    #appAnotador {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      background-color: #0d1117;
-      color: #ffffff;
-      height: 100vh;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transition: background 1s ease;
-      position: relative;
-    }
-
-    #appAnotador header {
-      padding: 16px;
-      text-align: center;
-      background: #161b22;
-      border-bottom: 1px solid #30363d;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
-      position: relative;
-      z-index: 20;
-    }
-
-    #appAnotador header h1 {
-      font-size: 1.6rem;
-      font-weight: 900;
-      letter-spacing: 3px;
-      color: #f0f6fc;
-      text-transform: uppercase;
-      display: inline-block;
-      cursor: pointer;
-      margin: 0;
-    }
-
-    /* TOAST DE CRÉDITOS OCULTO */
-    #appAnotador .credits-toast {
-      position: absolute;
-      top: 75px;
-      left: 50%;
-      transform: translateX(-50%) translateY(-20px);
-      background: #21262d;
-      border: 1px solid #f59e0b;
-      color: #f0f6fc;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-size: 0.75rem;
-      letter-spacing: 1px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.8);
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.3s ease;
-      z-index: 100;
-    }
-
-    #appAnotador .credits-toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    #appAnotador .board {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      position: relative;
-      background: #0d1117;
-      transition: all 0.5s ease;
-    }
-
-    /* AMBIENTACIÓN DE PAÑO DE FÍELTRO CON BRILLO INICIAL (EN 0 PUNTOS) */
-    @keyframes feltInitialGlow {
-      0% {
-        background: radial-gradient(circle at 50% 50%, rgba(20, 45, 30, 0.4) 0%, rgba(13, 17, 23, 0.95) 70%);
-      }
-      50% {
-        background: radial-gradient(circle at 50% 50%, rgba(25, 60, 40, 0.6) 0%, rgba(13, 17, 23, 0.95) 80%);
-      }
-      100% {
-        background: radial-gradient(circle at 50% 50%, rgba(20, 45, 30, 0.4) 0%, rgba(13, 17, 23, 0.95) 70%);
-      }
-    }
-
-    #appAnotador .board.initial-felt {
-      animation: feltInitialGlow 4s infinite ease-in-out;
-    }
-
-    /* EFECTO DE SACUDIDA (SCREEN SHAKE) AL CRUZAR A LAS BUENAS */
-    @keyframes screenShake {
-      0% { transform: translate(0, 0) rotate(0deg); }
-      20% { transform: translate(-6px, 4px) rotate(-1deg); }
-      40% { transform: translate(6px, -4px) rotate(1deg); }
-      60% { transform: translate(-4px, -2px) rotate(0deg); }
-      80% { transform: translate(4px, 2px) rotate(0deg); }
-      100% { transform: translate(0, 0) rotate(0deg); }
-    }
-
-    #appAnotador .board.shake {
-      animation: screenShake 0.4s ease-in-out;
-    }
-
-    /* EFECTO DE TABLERO QUEMÁNDOSE AL GANAR */
-    @keyframes boardBurnAnim {
-      0% {
-        filter: brightness(1) sepia(0);
-        box-shadow: inset 0 0 0 rgba(255, 69, 0, 0);
-      }
-      30% {
-        filter: brightness(1.4) sepia(1) hue-rotate(-20deg);
-        box-shadow: inset 0 0 80px rgba(255, 69, 0, 0.8), 0 0 50px rgba(255, 140, 0, 0.9);
-      }
-      60% {
-        filter: brightness(0.8) sepia(1) hue-rotate(-40deg);
-        box-shadow: inset 0 0 120px rgba(200, 20, 0, 0.9), 0 0 80px rgba(255, 69, 0, 1);
-      }
-      100% {
-        filter: brightness(0.3) grayscale(0.5);
-        box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.9);
-      }
-    }
-
-    #appAnotador .board.burning {
-      animation: boardBurnAnim 1.2s forwards ease-in-out;
-    }
-
-    #appAnotador .divider-v {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      width: 2px;
-      background: #30363d;
-      transform: translateX(-50%);
-      z-index: 10;
-      pointer-events: none;
-    }
-
-    #appAnotador .divider-h {
-      position: absolute;
-      top: 50%;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: #30363d;
-      transform: translateY(-50%);
-      z-index: 10;
-      pointer-events: none;
-    }
-
-    #appAnotador .team-col {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      position: relative;
-      z-index: 5;
-      cursor: pointer;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    #appAnotador .team-col:active {
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    #appAnotador .section {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding: 12px 8px;
-      gap: 12px;
-      transition: all 0.5s ease;
-      pointer-events: none;
-    }
-
-    #appAnotador .section-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-      opacity: 0.5;
-    }
-
-    /* EFECTO FUEGO PARA LAS BUENAS ACTIVAS */
-    @keyframes fireGlow {
-      0% {
-        box-shadow: inset 0 0 15px rgba(245, 158, 11, 0.2), 0 0 10px rgba(220, 38, 38, 0.4);
-        background: rgba(245, 158, 11, 0.03);
-      }
-      50% {
-        box-shadow: inset 0 0 30px rgba(245, 158, 11, 0.5), 0 0 25px rgba(234, 88, 12, 0.8);
-        background: rgba(234, 88, 12, 0.08);
-      }
-      100% {
-        box-shadow: inset 0 0 15px rgba(245, 158, 11, 0.2), 0 0 10px rgba(220, 38, 38, 0.4);
-        background: rgba(245, 158, 11, 0.03);
-      }
-    }
-
-    #appAnotador .section.on-fire {
-      animation: fireGlow 1.8s infinite ease-in-out;
-      border-radius: 8px;
-    }
-
-    #appAnotador .section.on-fire .section-title {
-      color: #fbbf24;
-      opacity: 1;
-      text-shadow: 0 0 8px rgba(245, 158, 11, 0.8);
-    }
-
-    /* ANIMACIÓN DE PULSO DE ALERTA (MATCH POINT 28-29 PUNTOS) */
-    @keyframes matchPointPulse {
-      0% {
-        transform: scale(1);
-        filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.5));
-      }
-      50% {
-        transform: scale(1.02);
-        filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.9));
-      }
-      100% {
-        transform: scale(1);
-        filter: drop-shadow(0 0 2px rgba(239, 68, 68, 0.5));
-      }
-    }
-
-    #appAnotador .team-col.match-point {
-      animation: matchPointPulse 0.9s infinite ease-in-out;
-      background: rgba(239, 68, 68, 0.04);
-    }
-
-    #appAnotador .matches-container {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: center;
-      justify-content: flex-start;
-      width: 100%;
-      flex: 1;
-    }
-
-    /* ANIMACIÓN DE FÓSFORO QUEMÁNDOSE AL RESTAR */
-    @keyframes burnAway {
-      0% {
-        transform: scale(1) rotate(0deg);
-        filter: brightness(1.5) sepia(1);
-        opacity: 1;
-      }
-      100% {
-        transform: scale(0.3) rotate(15deg) translateY(-20px);
-        filter: brightness(0.2) grayscale(1);
-        opacity: 0;
-      }
-    }
-
-    #appAnotador .match.burn-away {
-      animation: burnAway 0.35s ease-out forwards;
-    }
-
-    /* Matchbox styling */
-    #appAnotador .matchbox {
-      width: 60px;
-      height: 60px;
-      position: relative;
-    }
-
-    #appAnotador .match {
-      position: absolute;
-      background-color: #f59e0b;
-      border-radius: 2px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.5);
-      transition: all 0.2s ease;
-    }
-
-    #appAnotador .match::after {
-      content: '';
-      position: absolute;
-      background-color: #dc2626;
-      border-radius: 50%;
-    }
-
-    /* Fósforos encendidos en las buenas */
-    #appAnotador .section.on-fire .match {
-      background-color: #fde047;
-      box-shadow: 0 0 8px #fbbf24, 0 0 2px #fff;
-    }
-
-    #appAnotador .section.on-fire .match::after {
-      background-color: #ef4444;
-      box-shadow: 0 0 10px #ff4500, 0 0 4px #ff0000;
-      width: 11px;
-      height: 11px;
-      top: -3px;
-      right: -3px;
-    }
-
-    /* Top match */
-    #appAnotador .match-1 { top: 2px; left: 6px; right: 6px; height: 5px; }
-    #appAnotador .match-1::after { right: -3px; top: -2px; width: 9px; height: 9px; }
-
-    /* Right match */
-    #appAnotador .match-2 { top: 6px; bottom: 6px; right: 2px; width: 5px; }
-    #appAnotador .match-2::after { bottom: -3px; right: -2px; width: 9px; height: 9px; }
-
-    /* Bottom match */
-    #appAnotador .match-3 { bottom: 2px; left: 6px; right: 6px; height: 5px; }
-    #appAnotador .match-3::after { left: -3px; bottom: -2px; width: 9px; height: 9px; }
-
-    /* Left match */
-    #appAnotador .match-4 { top: 6px; bottom: 6px; left: 2px; width: 5px; }
-    #appAnotador .match-4::after { top: -3px; left: -2px; width: 9px; height: 9px; }
-
-    /* Cross match (5th point) */
-    #appAnotador .match-5 {
-      top: 50%;
-      left: 6px;
-      right: 6px;
-      height: 5px;
-      transform: translateY(-50%) rotate(-45deg);
-      transform-origin: center center;
-    }
-    #appAnotador .match-5::after { right: -2px; top: -2px; width: 9px; height: 9px; }
-
-    #appAnotador .controls {
-      background: #161b22;
-      border-top: 1px solid #30363d;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      z-index: 20;
-      position: relative;
-    }
-
-    #appAnotador .info-score-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      text-align: center;
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #8b949e;
-      padding: 2px 0;
-    }
-
-    #appAnotador .btn {
-      border: none;
-      border-radius: 8px;
-      font-weight: 700;
-      font-size: 1rem;
-      padding: 10px 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.05s ease, filter 0.15s ease;
-      touch-action: manipulation;
-    }
-
-    #appAnotador .btn:active { transform: scale(0.96); }
-
-    #appAnotador .btn-t1-sub { background: #1e3a8a; color: #93c5fd; font-size: 0.85rem; }
-    #appAnotador .btn-t2-sub { background: #881337; color: #fca5a5; font-size: 0.85rem; }
-    
-    #appAnotador .btn-sorteo { background: #d97706; color: #ffffff; font-size: 0.85rem; }
-
-    #appAnotador .sub-controls-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
       gap: 8px;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      backdrop-filter: blur(6px);
+      font-size: 12px;
+      flex-wrap: wrap;
     }
 
-    #appAnotador .btn-reset {
-      background: #374151;
-      color: #d1d5db;
-      padding: 10px;
-      font-size: 0.85rem;
+    .pill-info {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
     }
 
-    /* Modales Generales */
-    #appAnotador .modal {
-      display: none;
+    /* Panel conexión / menú */
+    #panelConexion {
       position: fixed;
-      top: 0;
-      left: 0;
+      top: 52px;
+      left: 12px;
+      z-index: 60;
+      width: 310px;
+      max-width: calc(100vw - 24px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 2px solid #f59e0b;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    #panelConexion h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+      color: #fbbf24;
+    }
+
+    .campo-input {
       width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.85);
-      z-index: 100;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
-    }
-
-    #appAnotador .modal-content {
-      background: #161b22;
-      border: 1px solid #30363d;
-      padding: 24px;
-      border-radius: 12px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      max-width: 320px;
-      width: 100%;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-    }
-
-    #appAnotador .modal-content h2 {
-      font-size: 1.2rem;
-      color: #f0f6fc;
-      line-height: 1.4;
-      margin: 0;
-    }
-
-    /* Estilos del Sorteo de Equipos */
-    #appAnotador .modal-sorteo {
-      max-width: 380px;
-    }
-
-    #appAnotador .modo-btns {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    #appAnotador .btn-modo {
-      background: #21262d;
-      border: 1px solid #30363d;
-      color: #8b949e;
-      padding: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
       border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
     }
 
-    #appAnotador .btn-modo.active {
-      background: #238636;
-      border-color: #2ea043;
-      color: #ffffff;
-    }
-
-    #appAnotador .cartas-grid {
+    .fila-modos {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin: 10px 0;
-    }
-
-    #appAnotador .carta-item {
-      background: #21262d;
-      border: 2px solid #30363d;
-      border-radius: 8px;
-      padding: 12px 6px;
-      min-height: 80px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
       gap: 6px;
-      font-weight: 700;
-      font-size: 0.85rem;
+      margin-bottom: 10px;
     }
 
-    #appAnotador .carta-item.winner-t1 {
-      border-color: #2563eb;
-      background: rgba(37, 99, 235, 0.15);
-      color: #93c5fd;
-    }
-
-    #appAnotador .carta-item.winner-t2 {
-      border-color: #dc2626;
-      background: rgba(220, 38, 38, 0.15);
-      color: #fca5a5;
-    }
-
-    /* =====================================================
-       ESTILOS DEL JUEGO DE TRUCO (RESPETADOS)
-       ===================================================== */
-    #appJuego {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100vh;
-      overflow: hidden;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #14171d;
-      position: relative;
-    }
-
-    #appJuego .mesa-tablero {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      background-color: #dfd0b6;
-      background-image:
-        radial-gradient(circle at 50% 45%, rgba(255, 251, 242, 0.45) 0%, rgba(196, 174, 140, 0.25) 68%, rgba(128, 104, 72, 0.35) 100%);
-      border: 14px solid transparent;
-      border-image: repeating-linear-gradient(
-        45deg,
-        #962525 0px,
-        #962525 9px,
-        #f4ecdd 9px,
-        #f4ecdd 18px,
-        #1f242d 18px,
-        #1f242d 27px
-      ) 14 stretch;
-    }
-
-    @keyframes repartoShake {
-      0%, 100% { transform: translate(0, 0); }
-      20% { transform: translate(-6px, 4px); }
-      40% { transform: translate(6px, -4px); }
-      60% { transform: translate(-5px, -3px); }
-      80% { transform: translate(4px, 3px); }
-    }
-    #appJuego .mesa-tablero.reparto-shake {
-      animation: repartoShake 0.32s ease;
-    }
-
-    @keyframes golpeCantoGigante {
-      0% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(0.32) rotate(-7deg);
-      }
-      50% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1.14) rotate(2.5deg);
-      }
-      72% {
-        transform: translate(-50%, -50%) scale(0.96) rotate(-1.5deg);
-      }
-      100% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1) rotate(0deg);
-      }
-    }
-
-    @keyframes volarDesdeMazo {
-      0% {
-        opacity: 0;
-        transform: translate(160px, -110px) scale(0.62) rotate(24deg);
-      }
-      70% {
-        opacity: 1;
-      }
-      100% {
-        opacity: 1;
-        transform: translate(0, 0) scale(1) rotate(0deg);
-      }
-    }
-
-    #appJuego #btnDrawer {
-      position: fixed;
-      top: 18px;
-      left: 18px;
-      z-index: 30;
-      background: #12161e;
-      color: #f3f4f6;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+    .modo-btn {
+      padding: 7px 6px;
       border-radius: 8px;
-      padding: 7px 11px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
       font-weight: 700;
       font-size: 12px;
       cursor: pointer;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
     }
 
-    #appJuego #estadoTurno {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 30;
-      max-width: 56vw;
-      background: #12161e;
-      color: #f9fafb;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
-      pointer-events: none;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .modo-btn.activo {
+      background: #ea580c;
+      border-color: #fb923c;
+      color: #ffffff;
     }
 
-    #appJuego #marcadorTrucardo {
-      position: fixed;
-      top: 56px;
-      left: 18px;
-      z-index: 25;
-      background: rgba(18, 22, 29, 0.95);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 12px;
-      padding: 8px 10px;
-      color: #f3f4f6;
-      width: 215px;
-      max-width: calc(100vw - 36px);
-      pointer-events: none;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-      transition: box-shadow 0.25s ease, border-color 0.25s ease;
-    }
-    #appJuego #marcadorTrucardo.en-buenas {
-      border-color: rgba(251, 146, 60, 0.85);
-      box-shadow: 0 0 20px rgba(249, 115, 22, 0.5), 0 10px 24px rgba(0, 0, 0, 0.45);
-    }
-    #appJuego .marcador-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      color: #9ca3af;
-      margin-bottom: 6px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      padding-bottom: 4px;
-    }
-    #appJuego .marcador-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 6px;
+    .btn-accion {
       width: 100%;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin-bottom: 8px;
+      color: #ffffff;
+      background: #ea580c;
     }
-    #appJuego .equipo-col {
-      background: rgba(255, 255, 255, 0.03);
-      border-radius: 8px;
-      padding: 5px;
-      min-width: 0;
+
+    .btn-accion:hover {
+      background: #c2410c;
     }
-    #appJuego .equipo-titulo {
+
+    .lista-jugadores {
+      margin-top: 8px;
+      font-size: 12px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    .jugador-item {
+      padding: 4px 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Botón flotante Menú */
+    .btn-menu-flotante {
+      position: fixed;
+      right: 12px;
+      bottom: 14px;
+      z-index: 50;
+      background: #0f172a;
+      color: #ffffff;
+      border: 2px solid #f59e0b;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Contenedor principal de mesa */
+    .mesa-container {
+      max-width: 900px;
+      margin: 14px auto 80px;
+      padding: 0 12px;
       display: flex;
-      justify-content: space-between;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .marcador-bar {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 10px;
+      font-weight: 700;
+    }
+
+    .puntos-num {
+      font-size: 22px;
+      color: #fbbf24;
+    }
+
+    .zona-mesa {
+      min-height: 150px;
+      background: rgba(255, 250, 240, 0.72);
+      border: 2px dashed rgba(30, 41, 59, 0.25);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .carta-jugada-slot {
+      display: flex;
+      flex-direction: column;
       align-items: center;
       gap: 4px;
-      font-size: 11px;
-      font-weight: 800;
-      margin-bottom: 4px;
-    }
-    #appJuego .nombre-jugador {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 68px;
-    }
-    #appJuego .eq1-color { color: #fb923c; }
-    #appJuego .eq2-color { color: #60a5fa; }
-    #appJuego .fosforos-box {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 3px;
-      min-height: 20px;
-      max-height: 64px;
-      overflow-y: auto;
-      align-items: center;
-    }
-    #appJuego .caja-fosforo {
-      position: relative;
-      width: 20px;
-      height: 20px;
-      flex-shrink: 0;
     }
 
-    #appJuego #drawerSala {
-      position: fixed;
-      top: 56px;
-      left: 18px;
-      z-index: 35;
-      width: 245px;
-      max-width: calc(100vw - 36px);
-      background: rgba(18, 22, 29, 0.98);
-      color: #f3f4f6;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 10px;
-      padding: 12px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-    }
-    #appJuego #drawerSala.oculto { display: none; }
-    #appJuego #drawerSala h3 {
-      margin: 0 0 8px;
-      font-size: 13px;
-      color: #fb923c;
-    }
-    #appJuego .modo-selector {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-    #appJuego .btn-modo {
-      padding: 6px 4px !important;
-      margin-bottom: 0 !important;
-      background: #1f2937 !important;
-      color: #e5e7eb !important;
-      border: 1px solid #374151 !important;
-      font-size: 11px !important;
-    }
-    #appJuego .btn-modo.activo {
-      background: #ea580c !important;
-      color: #ffffff !important;
-      border-color: #fb923c !important;
-    }
-    #appJuego #drawerSala input {
-      width: 100%;
-      margin-bottom: 7px;
-      padding: 7px 9px;
-      border-radius: 6px;
-      border: 1px solid #374151;
-      background: #0f131a;
-      color: #fff;
-      font-size: 12px;
-    }
-    #appJuego #drawerSala button.accion-sala {
-      width: 100%;
-      margin-bottom: 7px;
-      padding: 8px;
-      border: none;
-      border-radius: 6px;
-      background: #ea580c;
-      color: #fff;
+    .carta-jugada-autor {
+      font-size: 11px;
       font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    #appJuego #drawerSala button.accion-sala:hover { background: #f97316; }
-    #appJuego #infoSala {
-      font-size: 11px;
-      color: #cbd5e1;
-      line-height: 1.4;
-      margin-top: 4px;
-      max-height: 115px;
-      overflow-y: auto;
-    }
-
-    #appJuego #mazoVisual {
-      position: fixed;
-      right: 16px;
-      top: 42%;
-      transform: translateY(-50%) rotate(90deg);
-      width: 52px;
-      height: 80px;
-      border-radius: 7px;
-      border: 2px solid #fff;
-      background: repeating-linear-gradient(
-        45deg,
-        #b91c1c,
-        #b91c1c 5px,
-        #f9fafb 5px,
-        #f9fafb 10px
-      );
-      box-shadow:
-        0 3px 0 #d1d5db,
-        0 6px 0 #9ca3af,
-        0 12px 20px rgba(0, 0, 0, 0.45);
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    #appJuego #mesaContainer {
-      position: absolute;
-      top: 43%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      gap: 12px;
-      max-width: 82vw;
-      z-index: 12;
-      pointer-events: none;
-    }
-
-    #appJuego .grupo-vuelta-mesa {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #appJuego #cartelCantoGigante {
-      position: fixed;
-      top: 46%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 40;
-      min-width: min(88vw, 520px);
-      max-width: 92vw;
-      background: linear-gradient(145deg, rgba(15, 19, 27, 0.98), rgba(29, 20, 17, 0.98));
-      color: #ffffff;
-      border: 4px solid #fb923c;
-      border-radius: 20px;
-      padding: 20px 26px;
-      text-align: center;
-      pointer-events: none;
-      box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.78),
-        0 0 42px rgba(249, 115, 22, 0.55);
-      opacity: 0;
-    }
-    #appJuego #cartelCantoGigante.oculto { display: none; }
-    #appJuego #cartelCantoGigante.animar {
-      display: block;
-      animation: golpeCantoGigante 0.46s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    #appJuego #cartelCantoGigante.tipo-envido {
-      border-color: #38bdf8;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 46px rgba(56, 189, 248, 0.65);
-    }
-    #appJuego #cartelCantoGigante.tipo-truco {
-      border-color: #fb923c;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 46px rgba(251, 146, 60, 0.65);
-    }
-    #appJuego #cartelCantoGigante.tipo-quiero {
-      border-color: #4ade80;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 46px rgba(74, 222, 128, 0.6);
-    }
-    #appJuego #cartelCantoGigante.tipo-rechazo {
-      border-color: #f87171;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78), 0 0 46px rgba(248, 113, 113, 0.6);
-    }
-    #appJuego .cartel-etiqueta {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 900;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      padding: 4px 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      color: #fde68a;
-      margin-bottom: 8px;
-    }
-    #appJuego .cartel-titulo-gigante {
-      font-size: clamp(30px, 6.5vw, 62px);
-      font-weight: 950;
-      letter-spacing: 1px;
-      line-height: 1.04;
-      text-transform: uppercase;
-      text-shadow: 0 5px 18px rgba(0, 0, 0, 0.75);
-    }
-    #appJuego .cartel-subtitulo-gigante {
-      margin-top: 8px;
-      font-size: clamp(13px, 2.5vw, 20px);
-      font-weight: 800;
-      color: #e5e7eb;
     }
 
-    #appJuego #barraCantos {
-      position: fixed;
-      bottom: 146px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 26;
+    /* Cartas / Naipes */
+    .mano-container {
       display: flex;
-      flex-wrap: wrap;
       justify-content: center;
-      gap: 6px;
-      max-width: 94vw;
-    }
-    #appJuego #barraCantos:empty { display: none; }
-
-    #appJuego .btn-canto {
-      background: rgba(18, 22, 29, 0.96);
-      color: #f9fafb;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
-    }
-    #appJuego .btn-canto.envido { border-color: #38bdf8; color: #7dd3fc; }
-    #appJuego .btn-canto.truco { border-color: #fb923c; color: #fdba74; }
-    #appJuego .btn-canto.quiero { background: #15803d; border-color: #4ade80; color: #fff; }
-    #appJuego .btn-canto.no-quiero { background: #991b1b; border-color: #f87171; color: #fff; }
-
-    #appJuego #manoContainer {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
+      align-items: center;
       gap: 10px;
-      z-index: 20;
+      flex-wrap: wrap;
+      min-height: 125px;
     }
 
-    #appJuego .naipe {
-      width: 74px;
-      height: 114px;
-      background: #fffdf7;
-      border: 2px solid #1f2937;
-      border-radius: 8px;
+    .naipe {
+      width: 82px;
+      height: 124px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 2px solid #1e293b;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
       cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
       position: relative;
+      transition: transform 0.14s ease, opacity 0.14s ease;
     }
-    #appJuego .naipe.anim-repartir {
-      opacity: 0;
-      animation: volarDesdeMazo 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+
+    .naipe:hover {
+      transform: translateY(-6px);
     }
-    #appJuego .naipe:hover {
-      transform: translateY(-8px);
-    }
-    #appJuego .naipe.bloqueada {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    #appJuego .naipe.bloqueada:hover {
-      transform: none;
-    }
-    #appJuego .naipe-mesa {
+
+    .naipe.naipe-chica {
+      width: 68px;
+      height: 102px;
       cursor: default;
-      width: 62px;
-      height: 96px;
-      box-shadow: -3px 6px 14px rgba(0, 0, 0, 0.45);
     }
-    #appJuego .naipe-mesa.superpuesta {
-      margin-left: -24px;
-    }
-    #appJuego .naipe-mesa:hover {
+
+    .naipe.naipe-chica:hover {
       transform: none;
     }
-    #appJuego .naipe-img {
+
+    .naipe.bloqueada {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .naipe img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
-      pointer-events: none;
     }
-    #appJuego .naipe.sin-imagen {
-      padding: 5px;
-    }
-    #appJuego .naipe-num {
-      font-size: 13px;
-      font-weight: 900;
-      line-height: 1;
-      color: #111827;
-    }
-    #appJuego .naipe-num.abajo {
-      align-self: flex-end;
-      transform: rotate(180deg);
-    }
-    #appJuego .naipe-centro {
+
+    .naipe-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 6px;
       text-align: center;
-      font-size: 22px;
-      line-height: 1.1;
+      background: #fefce8;
+      color: #0f172a;
+      font-weight: 800;
     }
-    #appJuego .naipe-palo {
-      font-size: 9px;
+
+    .naipe-num {
+      font-size: 20px;
+    }
+
+    .naipe-palo {
+      font-size: 12px;
       text-transform: uppercase;
+    }
+
+    /* Controles de cantos */
+    .panel-cantos {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .fila-botones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn-canto {
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: none;
       font-weight: 700;
-      color: #4b5563;
-      margin-top: 2px;
+      font-size: 12px;
+      cursor: pointer;
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .btn-canto.truco {
+      background: #d97706;
+    }
+
+    .btn-canto.mazo {
+      background: #475569;
+    }
+
+    .btn-resp-si {
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-resp-no {
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .banner-estado {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fde68a;
+    }
+
+    /* Banner animado de canto */
+    #bannerCantoOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    #bannerCantoOverlay.visible {
+      opacity: 1;
+    }
+
+    .banner-canto-caja {
+      background: rgba(15, 23, 42, 0.96);
+      border: 2px solid #f59e0b;
+      color: #ffffff;
+      padding: 18px 28px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    #bannerCantoTitulo {
+      font-size: 24px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+
+    #bannerCantoSub {
+      font-size: 13px;
+      margin-top: 4px;
+      color: #e2e8f0;
+    }
+
+    /* Modal ganador */
+    #modalGanador {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-caja {
+      background: #0f172a;
+      color: #ffffff;
+      border: 2px solid #fbbf24;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+    }
+
+    @media (max-width: 600px) {
+      #panelConexion {
+        width: 82vw !important;
+        max-width: 280px !important;
+        padding: 10px !important;
+        font-size: 12px !important;
+      }
+
+      .naipe {
+        width: 72px;
+        height: 108px;
+      }
+
+      .naipe.naipe-chica {
+        width: 58px;
+        height: 88px;
+      }
     }
   </style>
 </head>
 <body>
-
-  <!-- PANTALLA DE INTRODUCCIÓN -->
-  <div class="intro-screen" id="introScreen">
-    <div class="intro-title">TRUCARDO</div>
-    <div class="intro-subtitle">La App Oficial</div>
+  <div class="barra-superior">
+    <span id="estadoConexion" style="color:#f87171;">● Sin conexión</span>
+    <span id="infoSala" class="pill-info">SIN SALA</span>
+    <span id="turnoInfo" class="pill-info">Esperando jugadores...</span>
   </div>
 
-  <!-- PANTALLA PARA ELEGIR SI QUERÉS JUGAR O SOLO ANOTAR PUNTOS -->
-  <div id="selectorTrucardo">
-    <h1>TRUCARDO</h1>
-    <p>¿Qué querés hacer?</p>
-    <div class="selector-botones">
-      <button type="button" class="btn-elegir-modo btn-elegir-jugar" onclick="seleccionarAppTrucardo('juego')">
-        Jugar Truco
-      </button>
-      <button type="button" class="btn-elegir-modo btn-elegir-anotar" onclick="seleccionarAppTrucardo('anotador')">
-        Solo Anotar Puntos
-      </button>
+  <div id="panelConexion">
+    <h3>Conexión de Mesa — TRUCARDO</h3>
+    <input id="nombreJugador" class="campo-input" type="text" placeholder="Tu nombre (ej: Mati)" maxlength="18" />
+
+    <div class="fila-modos">
+      <button type="button" class="modo-btn activo" onclick="seleccionarModo('1v1', this)">1v1</button>
+      <button type="button" class="modo-btn" onclick="seleccionarModo('2v2', this)">2v2</button>
+      <button type="button" class="modo-btn" onclick="seleccionarModo('3v3', this)">3v3</button>
+    </div>
+
+    <button type="button" class="btn-accion" onclick="crearSala()">Crear Sala</button>
+
+    <input id="codigoSalaInput" class="campo-input" type="text" placeholder="Código de sala" maxlength="8" style="text-transform:uppercase;" />
+    <button type="button" class="btn-accion" onclick="unirseSala()">Unirse a Sala</button>
+
+    <div class="lista-jugadores" id="listaJugadores"></div>
+  </div>
+
+  <button type="button" class="btn-menu-flotante" onclick="toggleMenu()">Menú</button>
+
+  <main class="mesa-container">
+    <div class="marcador-bar">
+      <div>NOSOTROS: <span id="puntosNos" class="puntos-num">0</span></div>
+      <div>ELLOS: <span id="puntosEllos" class="puntos-num">0</span></div>
+    </div>
+
+    <section class="zona-mesa" id="cartasMesa"></section>
+
+    <section class="panel-cantos">
+      <div id="bannerCanto" class="banner-estado">Sin cantos pendientes · Truco en juego: 1 pts</div>
+
+      <div class="fila-botones">
+        <button type="button" id="btnResponderSi" class="btn-resp-si oculto" onclick="responderCanto(true)">QUIERO</button>
+        <button type="button" id="btnResponderNo" class="btn-resp-no oculto" onclick="responderCanto(false)">NO QUIERO</button>
+      </div>
+
+      <div class="fila-botones">
+        <button type="button" class="btn-canto" onclick="cantar('envido')">Envido</button>
+        <button type="button" class="btn-canto" onclick="cantar('real_envido')">Real Envido</button>
+        <button type="button" class="btn-canto" onclick="cantar('falta_envido')">Falta Envido</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('truco')">Truco</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('retruco')">Retruco</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('vale_cuatro')">Vale 4</button>
+        <button type="button" class="btn-canto mazo" onclick="irAlMazo()">Al Mazo</button>
+      </div>
+    </section>
+
+    <section class="mano-container" id="manoContainer"></section>
+  </main>
+
+  <div id="bannerCantoOverlay" class="oculto">
+    <div class="banner-canto-caja">
+      <div id="bannerCantoTitulo">¡TRUCO!</div>
+      <div id="bannerCantoSub"></div>
     </div>
   </div>
 
-  <!-- VISTA 1: ANOTADOR -->
-  <div id="appAnotador" class="trucardo-oculto">
-    <header>
-      <h1 onclick="handleTitleTap()">TRUCARDO</h1>
-      <div class="credits-toast" id="creditsToast">Creado por MatiasMamani 🃏🔥</div>
-    </header>
-
-    <div class="board initial-felt" id="gameBoard">
-      <div class="divider-v"></div>
-      <div class="divider-h"></div>
-
-      <!-- EQUIPO 1 -->
-      <div class="team-col" id="t1-col" onclick="changeScore(1, 1)">
-        <div class="section" id="t1-malas-sec">
-          <span class="section-title">Malas</span>
-          <div class="matches-container" id="t1-malas"></div>
-        </div>
-        <div class="section" id="t1-buenas-sec">
-          <span class="section-title">Buenas 🔥</span>
-          <div class="matches-container" id="t1-buenas"></div>
-        </div>
-      </div>
-
-      <!-- EQUIPO 2 -->
-      <div class="team-col" id="t2-col" onclick="changeScore(2, 1)">
-        <div class="section" id="t2-malas-sec">
-          <span class="section-title">Malas</span>
-          <div class="matches-container" id="t2-malas"></div>
-        </div>
-        <div class="section" id="t2-buenas-sec">
-          <span class="section-title">Buenas 🔥</span>
-          <div class="matches-container" id="t2-buenas"></div>
-        </div>
-      </div>
+  <div id="modalGanador" class="oculto">
+    <div class="modal-caja">
+      <h2 id="textoGanador" style="margin-bottom:16px;">¡PARTIDA TERMINADA!</h2>
+      <button type="button" class="btn-accion" onclick="pedirRevancha()">Jugar Revancha</button>
     </div>
-
-    <div class="controls">
-      <div class="info-score-row">
-        <div>Eq. 1: <span id="score1-val">0</span> pts</div>
-        <div>Eq. 2: <span id="score2-val">0</span> pts</div>
-      </div>
-
-      <div class="sub-controls-row">
-        <button class="btn btn-t1-sub" onclick="changeScore(1, -1)">- Eq.1</button>
-        <button class="btn btn-sorteo" onclick="openSorteoModal()">Sorteo 🎴</button>
-        <button class="btn btn-t2-sub" onclick="changeScore(2, -1)">- Eq.2</button>
-      </div>
-
-      <button class="btn btn-reset" onclick="resetGame()">Reiniciar Partido</button>
-    </div>
-
-    <!-- MODAL DE VICTORIA -->
-    <div class="modal" id="winnerModal">
-      <div class="modal-content">
-        <h2 id="winnerText">Partida Finalizada te los TurboCogiste</h2>
-        <button class="btn btn-t1-sub" onclick="resetGame()">Reiniciar</button>
-      </div>
-    </div>
-
-    <!-- MODAL DE SORTEO DE EQUIPOS (TIRAR LOS 12) -->
-    <div class="modal" id="sorteoModal">
-      <div class="modal-content modal-sorteo">
-        <h2>Sorteo de Equipos (Tirar los 12)</h2>
-        <div class="modo-btns">
-          <button class="btn-modo active" id="btnModo4" onclick="setModo(4)">4 Jugadores (2v2)</button>
-          <button class="btn-modo" id="btnModo6" onclick="setModo(6)">6 Jugadores (3v3)</button>
-        </div>
-
-        <div class="cartas-grid" id="cartasGrid">
-          <!-- Generado dinámicamente -->
-        </div>
-
-        <div id="sorteoResultado" style="font-size: 0.85rem; font-weight: 700; color: #fbbf24; min-height: 20px;"></div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-          <button class="btn btn-sorteo" onclick="ejecutarSorteo()">Repartir 🎴</button>
-          <button class="btn btn-reset" onclick="closeSorteoModal()">Cerrar</button>
-        </div>
-      </div>
-    </div>
-
-    <button type="button" class="btn-volver-selector" onclick="volverSelectorTrucardo()">Menú</button>
   </div>
 
-  <!-- VISTA 2: JUEGO DEL TRUCO -->
-  <div id="appJuego" class="trucardo-oculto">
-    <div id="mesaTablero" class="mesa-tablero">
-      <button id="btnDrawer" onclick="toggleDrawer()">☰ Sala: -</button>
-
-      <div id="marcadorTrucardo">
-        <div class="marcador-header">
-          <span id="etiquetaModo">MARCADOR · 1V1</span>
-          <span id="metaPuntos">MALAS · A 15</span>
-        </div>
-        <div class="marcador-grid">
-          <div class="equipo-col">
-            <div class="equipo-titulo eq1-color">
-              <span id="nombreEq1" class="nombre-jugador">EQ. 1</span>
-              <span id="ptsEq1">0</span>
-            </div>
-            <div id="fosforosEq1" class="fosforos-box"></div>
-          </div>
-          <div class="equipo-col">
-            <div class="equipo-titulo eq2-color">
-              <span id="nombreEq2" class="nombre-jugador">EQ. 2</span>
-              <span id="ptsEq2">0</span>
-            </div>
-            <div id="fosforosEq2" class="fosforos-box"></div>
-          </div>
-        </div>
-      </div>
-
-      <div id="estadoTurno">Conectando...</div>
-
-      <div id="drawerSala">
-        <h3>Conexión de Mesa</h3>
-        <input id="nombreInput" type="text" placeholder="Tu nombre" value="Mati" />
-        <div class="modo-selector">
-          <button id="modo1v1" type="button" class="btn-modo activo" onclick="seleccionarModo('1v1')">1v1</button>
-          <button id="modo2v2" type="button" class="btn-modo" onclick="seleccionarModo('2v2')">2v2</button>
-          <button id="modo3v3" type="button" class="btn-modo" onclick="seleccionarModo('3v3')">3v3</button>
-        </div>
-        <button type="button" class="accion-sala" onclick="crearSala()">Crear Sala</button>
-        <input id="codigoInput" type="text" placeholder="CÓDIGO (EJ. WOXZ)" />
-        <button type="button" class="accion-sala" onclick="unirseSala()">Unirse a Sala</button>
-        <button type="button" class="accion-sala" onclick="reiniciarPartida()">Reiniciar Puntos (0 - 0)</button>
-        <div id="infoSala">Estado: Desconectado</div>
-      </div>
-
-      <div id="mazoVisual"></div>
-      <div id="mesaContainer"></div>
-
-      <div id="cartelCantoGigante" class="oculto">
-        <div id="cartelEtiqueta" class="cartel-etiqueta">CANTO</div>
-        <div id="cartelTitulo" class="cartel-titulo-gigante"></div>
-        <div id="cartelSubtitulo" class="cartel-subtitulo-gigante"></div>
-      </div>
-
-      <div id="barraCantos"></div>
-      <div id="manoContainer"></div>
-    </div>
-
-    <button type="button" class="btn-volver-selector" onclick="volverSelectorTrucardo()">Menú</button>
-  </div>
-
-  <!-- SCRIPT DE SELECCIÓN DE MODO (JUGAR O ANOTAR) -->
+  <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
   <script>
-    function seleccionarAppTrucardo(modoApp) {
-      document.getElementById('selectorTrucardo').classList.add('trucardo-oculto');
-      if (modoApp === 'anotador') {
-        document.getElementById('appJuego').classList.add('trucardo-oculto');
-        document.getElementById('appAnotador').classList.remove('trucardo-oculto');
-      } else {
-        document.getElementById('appAnotador').classList.add('trucardo-oculto');
-        document.getElementById('appJuego').classList.remove('trucardo-oculto');
-      }
-    }
-
-    function volverSelectorTrucardo() {
-      document.getElementById('appAnotador').classList.add('trucardo-oculto');
-      document.getElementById('appJuego').classList.add('trucardo-oculto');
-      document.getElementById('selectorTrucardo').classList.remove('trucardo-oculto');
-    }
-  </script>
-
-  <!-- SCRIPT DEL ANOTADOR (RESPETADO) -->
-  <script>
-    let score1 = 0;
-    let score2 = 0;
-    let jugadoresModo = 4; // 4 o 6
-    
-    let tapCount = 0;
-    let tapTimer = null;
-
-    function handleTitleTap() {
-      tapCount++;
-      clearTimeout(tapTimer);
-
-      if (tapCount >= 3) {
-        showCredits();
-        tapCount = 0;
-      } else {
-        tapTimer = setTimeout(() => {
-          tapCount = 0;
-        }, 600);
-      }
-    }
-
-    function showCredits() {
-      const toast = document.getElementById('creditsToast');
-      toast.classList.add('show');
-      setTimeout(() => {
-        toast.classList.remove('show');
-      }, 2500);
-    }
-
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        const intro = document.getElementById('introScreen');
-        if (intro) {
-          intro.classList.add('fade-out');
-        }
-      }, 1500);
-    });
-
-    // Lógica del Sorteo de Equipos
-    function openSorteoModal() {
-      document.getElementById('sorteoModal').style.display = 'flex';
-      renderCartasIniciales();
-    }
-
-    function closeSorteoModal() {
-      document.getElementById('sorteoModal').style.display = 'none';
-    }
-
-    function setModo(modo) {
-      jugadoresModo = modo;
-      document.getElementById('btnModo4').classList.toggle('active', modo === 4);
-      document.getElementById('btnModo6').classList.toggle('active', modo === 6);
-      renderCartasIniciales();
-    }
-
-    function renderCartasIniciales() {
-      const grid = document.getElementById('cartasGrid');
-      grid.innerHTML = '';
-      document.getElementById('sorteoResultado').innerText = 'Toca "Repartir" para tirar los naipes';
-      for (let i = 1; i <= jugadoresModo; i++) {
-        const div = document.createElement('div');
-        div.className = 'carta-item';
-        div.innerHTML = `<span>J${i}</span><span>🎴</span>`;
-        grid.appendChild(div);
-      }
-    }
-
-    function ejecutarSorteo() {
-      // Creamos un mazo donde la mitad son 12 (Equipo 1) y la otra mitad no (Equipo 2)
-      // Ejemplo para 4 jugadores: 2 valen 12, 2 valen otra carta
-      // Para 6 jugadores: 3 valen 12, 3 valen otra carta
-      const mitad = jugadoresModo / 2;
-      let valores = [];
-      for (let i = 0; i < mitad; i++) valores.push(12);
-      for (let i = 0; i < mitad; i++) valores.push(Math.floor(Math.random() * 10) + 1); // Cartas del 1 al 10
-
-      // Mezclamos aleatoriamente
-      valores.sort(() => Math.random() - 0.5);
-
-      const grid = document.getElementById('cartasGrid');
-      grid.innerHTML = '';
-
-      let equipo1 = [];
-      let equipo2 = [];
-
-      valores.forEach((val, index) => {
-        const div = document.createElement('div');
-        const jugadorNum = index + 1;
-        if (val === 12) {
-          div.className = 'carta-item winner-t1';
-          div.innerHTML = `<span>Jugador ${jugadorNum}</span><span>12 ⚔️</span>`;
-          equipo1.push(`J${jugadorNum}`);
-        } else {
-          div.className = 'carta-item winner-t2';
-          div.innerHTML = `<span>Jugador ${jugadorNum}</span><span>${val} 🛡️</span>`;
-          equipo2.push(`J${jugadorNum}`);
-        }
-        grid.appendChild(div);
-      });
-
-      document.getElementById('sorteoResultado').innerText = `Eq. 1 (${equipo1.join(', ')}) vs Eq. 2 (${equipo2.join(', ')})`;
-    }
-
-    function renderMatches(containerId, count) {
-      const container = document.getElementById(containerId);
-      container.innerHTML = '';
-      let remaining = count;
-      while (remaining > 0) {
-        const box = document.createElement('div');
-        box.className = 'matchbox';
-        const inThisBox = Math.min(remaining, 5);
-        for (let i = 1; i <= inThisBox; i++) {
-          const match = document.createElement('div');
-          match.className = `match match-${i}`;
-          box.appendChild(match);
-        }
-        container.appendChild(box);
-        remaining -= inThisBox;
-      }
-    }
-
-    function triggerShake() {
-      const board = document.getElementById('gameBoard');
-      board.classList.add('shake');
-      setTimeout(() => {
-        board.classList.remove('shake');
-      }, 400);
-    }
-
-    function updateUI() {
-      document.getElementById('score1-val').innerText = score1;
-      document.getElementById('score2-val').innerText = score2;
-
-      const gameBoard = document.getElementById('gameBoard');
-
-      if (score1 === 0 && score2 === 0) {
-        gameBoard.classList.add('initial-felt');
-      } else {
-        gameBoard.classList.remove('initial-felt');
-      }
-
-      // Equipo 1
-      const malas1 = Math.min(score1, 15);
-      const buenas1 = Math.max(0, score1 - 15);
-      renderMatches('t1-malas', malas1);
-      renderMatches('t1-buenas', buenas1);
-
-      const t1BuenasSec = document.getElementById('t1-buenas-sec');
-      if (buenas1 > 0) t1BuenasSec.classList.add('on-fire');
-      else t1BuenasSec.classList.remove('on-fire');
-
-      const t1Col = document.getElementById('t1-col');
-      if (score1 === 28 || score1 === 29) t1Col.classList.add('match-point');
-      else t1Col.classList.remove('match-point');
-
-      // Equipo 2
-      const malas2 = Math.min(score2, 15);
-      const buenas2 = Math.max(0, score2 - 15);
-      renderMatches('t2-malas', malas2);
-      renderMatches('t2-buenas', buenas2);
-
-      const t2BuenasSec = document.getElementById('t2-buenas-sec');
-      if (buenas2 > 0) t2BuenasSec.classList.add('on-fire');
-      else t2BuenasSec.classList.remove('on-fire');
-
-      const t2Col = document.getElementById('t2-col');
-      if (score2 === 28 || score2 === 29) t2Col.classList.add('match-point');
-      else t2Col.classList.remove('match-point');
-
-      // Verificar si alguien llegó a 30
-      if (score1 === 30 || score2 === 30) {
-        gameBoard.classList.remove('initial-felt');
-        t1Col.classList.remove('match-point');
-        t2Col.classList.remove('match-point');
-        gameBoard.classList.add('burning');
-        setTimeout(() => {
-          document.getElementById('winnerModal').style.display = 'flex';
-        }, 800);
-      }
-    }
-
-    function changeScore(team, delta) {
-      if (score1 === 30 || score2 === 30) return;
-
-      const prevScore1 = score1;
-      const prevScore2 = score2;
-
-      if (delta < 0) {
-        const currentScore = team === 1 ? score1 : score2;
-        if (currentScore > 0) {
-          const malasId = team === 1 ? 't1-malas' : 't2-malas';
-          const buenasId = team === 1 ? 't1-buenas' : 't2-buenas';
-          const targetContainer = currentScore > 15 ? document.getElementById(buenasId) : document.getElementById(malasId);
-          const boxes = targetContainer.getElementsByClassName('matchbox');
-          if (boxes.length > 0) {
-            const lastBox = boxes[boxes.length - 1];
-            const matches = lastBox.getElementsByClassName('match');
-            if (matches.length > 0) {
-              const lastMatch = matches[matches.length - 1];
-              lastMatch.classList.add('burn-away');
-            }
-          }
-        }
-      }
-
-      if (team === 1) {
-        score1 = Math.max(0, Math.min(30, score1 + delta));
-      } else {
-        score2 = Math.max(0, Math.min(30, score2 + delta));
-      }
-
-      if (delta > 0) {
-        if ((team === 1 && prevScore1 === 14 && score1 === 15) || 
-            (team === 2 && prevScore2 === 14 && score2 === 15)) {
-          triggerShake();
-        }
-      }
-
-      if (delta < 0) {
-        setTimeout(() => {
-          updateUI();
-        }, 300);
-      } else {
-        updateUI();
-      }
-    }
-
-    function resetGame() {
-      score1 = 0;
-      score2 = 0;
-      const gameBoard = document.getElementById('gameBoard');
-      gameBoard.classList.remove('burning');
-      document.getElementById('t1-col').classList.remove('match-point');
-      document.getElementById('t2-col').classList.remove('match-point');
-      document.getElementById('winnerModal').style.display = 'none';
-      updateUI();
-    }
-
-    updateUI();
-  </script>
-
- <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
-    <script>
     var urlServidor = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? ('http://' + (window.location.hostname || 'localhost') + ':3000')
       : window.location.origin;
@@ -1595,16 +540,12 @@
       var paloPlur = paloSing + 's';
 
       return [
-        'Cartas/' + paloPlur + '_' + num + '.jpg',
+        'Cartas/' + paloSing + '-' + num + '.png',
+        'Cartas/' + paloSing + '-' + num + '.jpg',
         'Cartas/' + paloPlur + '_' + num + '.png',
-        'Cartas/' + paloPlur + '_' + num + '.webp',
-        'Cartas/' + paloSing + '_' + num + '.jpg',
+        'Cartas/' + paloPlur + '_' + num + '.jpg',
         'Cartas/' + paloSing + '_' + num + '.png',
-        'Cartas/' + paloSing + '_' + num + '.webp',
-        'Cartas/' + num + '_' + paloPlur + '.jpg',
-        'Cartas/' + num + '_' + paloSing + '.jpg',
-        'Cartas/' + num + paloPlur.charAt(0).toUpperCase() + '.jpg',
-        'Cartas/' + num + paloSing.charAt(0).toUpperCase() + '.jpg'
+        'Cartas/' + paloSing + '_' + num + '.jpg'
       ];
     }
 
@@ -1613,10 +554,9 @@
       var palos = ['espada', 'basto', 'oro', 'copa'];
       numeros.forEach(function(n) {
         palos.forEach(function(p) {
-          var rutas = obtenerRutasPosiblesCarta({ numero: n, palo: p });
           var img = new Image();
           img.decoding = 'async';
-          img.src = rutas[0];
+          img.src = 'Cartas/' + p + '-' + n + '.png';
           cacheCartasPrecargadas.push(img);
         });
       });
@@ -1774,6 +714,11 @@
       ultimaSala = sala;
       salaActualCodigo = sala.codigo;
 
+      if (sala && sala.estado === 'jugando') {
+        var panelCon = document.getElementById('panelConexion');
+        if (panelCon) panelCon.classList.add('oculto');
+      }
+
       document.getElementById('infoSala').textContent = 'SALA: ' + sala.codigo + ' (' + sala.modo + ')';
       document.getElementById('puntosNos').textContent = sala.puntos.nosotros;
       document.getElementById('puntosEllos').textContent = sala.puntos.ellos;
@@ -1887,589 +832,6 @@
           socket.emit('jugarCarta', { codigo: salaActualCodigo, indiceCarta: index });
         };
         cont.appendChild(naipe);
-      });
-    }
-    </script>
-     <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
-  <script>
-   var urlServidor = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? ('http://' + (window.location.hostname || 'localhost') + ':3000')
-      : window.location.origin;
-
-    var socket = io(urlServidor, {
-      transports: ['websocket', 'polling']
-    });
-
-    var modoSeleccionado = '1v1';
-    var salaActualCodigo = '';
-    var miSocketId = '';
-    var cantidadManoAnterior = 0;
-    var ultimaSala = null;
-    var ultimaMano = [];
-    var timerBannerCanto = null;
-
-    function seleccionarModo(modo) {
-      modoSeleccionado = modo;
-      ['1v1', '2v2', '3v3'].forEach(function(m) {
-        var btn = document.getElementById('modo' + m);
-        if (btn) {
-          btn.classList.toggle('activo', m === modo);
-        }
-      });
-    }
-
-    function toggleDrawer() {
-      var drawer = document.getElementById('drawerSala');
-      var marcador = document.getElementById('marcadorTrucardo');
-      var seAbrio = drawer.classList.toggle('oculto') === false;
-      if (marcador) {
-        marcador.style.opacity = seAbrio ? '0.18' : '1';
-      }
-    }
-
-    function obtenerIconoPalo(palo) {
-      if (palo === 'espada') return '⚔️';
-      if (palo === 'basto') return '🪵';
-      if (palo === 'oro') return '🪙';
-      if (palo === 'copa') return '🍷';
-      return '🃏';
-    }
-
-    function obtenerRutasPosiblesCarta(carta) {
-      var num = String(carta.numero || '').trim();
-      var palo = String(carta.palo || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim();
-
-      var paloCap = palo ? (palo.charAt(0).toUpperCase() + palo.slice(1)) : '';
-      var paloPlural = (palo === 'oro' || palo === 'copa' || palo === 'espada' || palo === 'basto')
-        ? (palo + 's')
-        : palo;
-
-      return [
-        'Cartas/' + num + '-' + palo + '.png',
-        'Cartas/' + num + '_' + palo + '.png',
-        'Cartas/' + num + palo + '.png',
-        'Cartas/' + num + '-' + palo + '.jpg',
-        'Cartas/' + num + '_' + palo + '.jpg',
-        'Cartas/' + num + '-' + palo + '.webp',
-        'Cartas/' + num + '-' + paloCap + '.png',
-        'Cartas/' + num + '-' + paloPlural + '.png',
-        'Cartas/' + palo + '-' + num + '.png',
-        'Cartas/' + palo + '_' + num + '.png'
-      ];
-    }
-
-    function rellenarFallbackNaipe(div, carta) {
-      div.classList.add('sin-imagen');
-      div.innerHTML = '';
-
-      var arriba = document.createElement('div');
-      arriba.className = 'naipe-num';
-      arriba.textContent = carta.numero;
-
-      var centro = document.createElement('div');
-      centro.className = 'naipe-centro';
-      centro.innerHTML =
-        '<div>' + obtenerIconoPalo(carta.palo) + '</div>' +
-        '<div class="naipe-palo">' + carta.palo + '</div>';
-
-      var abajo = document.createElement('div');
-      abajo.className = 'naipe-num abajo';
-      abajo.textContent = carta.numero;
-
-      div.appendChild(arriba);
-      div.appendChild(centro);
-      div.appendChild(abajo);
-    }
-
-    function crearElementoNaipe(carta, esDeMesa) {
-      var div = document.createElement('div');
-      div.className = esDeMesa ? 'naipe naipe-mesa' : 'naipe';
-
-      var rutas = obtenerRutasPosiblesCarta(carta);
-      var intento = 0;
-
-      var img = document.createElement('img');
-      img.className = 'naipe-img';
-      img.alt = carta.numero + ' de ' + carta.palo;
-      img.draggable = false;
-
-      img.onerror = function() {
-        intento++;
-        if (intento < rutas.length) {
-          img.src = rutas[intento];
-        } else {
-          rellenarFallbackNaipe(div, carta);
-        }
-      };
-
-      img.src = rutas[0];
-      div.appendChild(img);
-      return div;
-    }
-
-    function renderMesaEscalonada(sala) {
-      var mesaCont = document.getElementById('mesaContainer');
-      mesaCont.innerHTML = '';
-
-      var jugadas = (sala && Array.isArray(sala.mesa)) ? sala.mesa : [];
-      if (jugadas.length === 0) return;
-
-      var tamanoVuelta = Math.max(2, Number(sala.maxJugadores || (sala.jugadores && sala.jugadores.length) || 2));
-
-      for (var i = 0; i < jugadas.length; i += tamanoVuelta) {
-        var bloque = jugadas.slice(i, i + tamanoVuelta);
-        var grupoEl = document.createElement('div');
-        grupoEl.className = 'grupo-vuelta-mesa';
-
-        var ordenadas = bloque.map(function(item, idxOriginal) {
-          return {
-            item: item,
-            idxOriginal: idxOriginal,
-            poder: Number(item && item.carta && item.carta.poderTruco) || 0
-          };
-        }).sort(function(a, b) {
-          if (a.poder !== b.poder) return a.poder - b.poder;
-          return a.idxOriginal - b.idxOriginal;
-        });
-
-        ordenadas.forEach(function(entry, idxOrden) {
-          var naipeEl = crearElementoNaipe(entry.item.carta, true);
-          if (idxOrden > 0) {
-            naipeEl.classList.add('superpuesta');
-          }
-          naipeEl.style.zIndex = String(10 + idxOrden);
-          grupoEl.appendChild(naipeEl);
-        });
-
-        mesaCont.appendChild(grupoEl);
-      }
-    }
-
-    function dispararSacudidaReparto() {
-      var tablero = document.getElementById('mesaTablero');
-      if (!tablero) return;
-      tablero.classList.remove('reparto-shake');
-      void tablero.offsetWidth;
-      tablero.classList.add('reparto-shake');
-    }
-
-    function dispararAnimacionCanto(data) {
-      var cartel = document.getElementById('cartelCantoGigante');
-      var etiquetaEl = document.getElementById('cartelEtiqueta');
-      var tituloEl = document.getElementById('cartelTitulo');
-      var subtituloEl = document.getElementById('cartelSubtitulo');
-      if (!cartel || !etiquetaEl || !tituloEl || !subtituloEl) return;
-
-      dispararSacudidaReparto();
-
-      var tituloTexto = data.titulo || '';
-      var esVictoria = tituloTexto.indexOf('¡GANÓ ') === 0;
-      var tipoUpper = String(data.tipo || 'CANTO').toUpperCase();
-      etiquetaEl.textContent = esVictoria ? 'FIN DE PARTIDA' : ('CANTO DE ' + tipoUpper);
-      tituloEl.textContent = tituloTexto;
-      subtituloEl.textContent = data.subtitulo || '';
-
-      cartel.className = '';
-      var tipoLower = tipoUpper.toLowerCase();
-      cartel.classList.add('tipo-' + tipoLower);
-
-      void cartel.offsetWidth;
-      cartel.classList.add('animar');
-
-      if (timerBannerCanto) {
-        clearTimeout(timerBannerCanto);
-      }
-      timerBannerCanto = setTimeout(function() {
-        cartel.classList.remove('animar');
-        cartel.classList.add('oculto');
-      }, esVictoria ? 3200 : 2100);
-    }
-
-    function crearCajaFosforo(cantidad, colorCabeza) {
-      var wrap = document.createElement('div');
-      wrap.className = 'caja-fosforo';
-
-      var paloBase = 'position:absolute; background:#e3bc74; border-radius:2px;';
-      var cabBase = 'position:absolute; width:5px; height:5px; border-radius:50%; background:' + colorCabeza + ';';
-
-      if (cantidad >= 1) {
-        var f1 = document.createElement('div');
-        f1.style.cssText = paloBase + 'left:3px; top:3px; width:2.5px; height:14px;';
-        var c1 = document.createElement('div');
-        c1.style.cssText = cabBase + 'left:-1px; top:-1px;';
-        f1.appendChild(c1);
-        wrap.appendChild(f1);
-      }
-      if (cantidad >= 2) {
-        var f2 = document.createElement('div');
-        f2.style.cssText = paloBase + 'left:3px; top:3px; width:14px; height:2.5px;';
-        var c2 = document.createElement('div');
-        c2.style.cssText = cabBase + 'right:-1px; top:-1px;';
-        f2.appendChild(c2);
-        wrap.appendChild(f2);
-      }
-      if (cantidad >= 3) {
-        var f3 = document.createElement('div');
-        f3.style.cssText = paloBase + 'right:3px; top:3px; width:2.5px; height:14px;';
-        var c3 = document.createElement('div');
-        c3.style.cssText = cabBase + 'right:-1px; bottom:-1px;';
-        f3.appendChild(c3);
-        wrap.appendChild(f3);
-      }
-      if (cantidad >= 4) {
-        var f4 = document.createElement('div');
-        f4.style.cssText = paloBase + 'left:3px; bottom:3px; width:14px; height:2.5px;';
-        var c4 = document.createElement('div');
-        c4.style.cssText = cabBase + 'left:-1px; bottom:-1px;';
-        f4.appendChild(c4);
-        wrap.appendChild(f4);
-      }
-      if (cantidad >= 5) {
-        var f5 = document.createElement('div');
-        f5.style.cssText = paloBase + 'left:8.5px; top:2px; width:2.5px; height:16px; transform:rotate(45deg);';
-        var c5 = document.createElement('div');
-        c5.style.cssText = cabBase + 'right:-1px; top:-1px;';
-        f5.appendChild(c5);
-        wrap.appendChild(f5);
-      }
-
-      return wrap;
-    }
-
-    function renderFosforos(contenedorId, puntos, colorCabeza) {
-      var cont = document.getElementById(contenedorId);
-      if (!cont) return;
-      cont.innerHTML = '';
-      var total = Math.max(0, Math.min(30, Number(puntos) || 0));
-      var grupos = Math.floor(total / 5);
-      var resto = total % 5;
-
-      for (var i = 0; i < grupos; i++) {
-        cont.appendChild(crearCajaFosforo(5, colorCabeza));
-      }
-      if (resto > 0) {
-        cont.appendChild(crearCajaFosforo(resto, colorCabeza));
-      }
-    }
-
-    function obtenerNombreLado(jugadores, lado) {
-      var lista = (jugadores || []).filter(function(j) { return j.equipo === lado; });
-      if (lista.length === 0) return lado === 1 ? 'EQ. 1' : 'EQ. 2';
-      if (lista.length === 1) return lista[0].nombre || ('EQ. ' + lado);
-      return lista.map(function(j) { return j.nombre; }).join('/');
-    }
-
-    function actualizarMarcador(sala) {
-      var pts = (sala && sala.puntos) ? sala.puntos : { equipo1: 0, equipo2: 0 };
-      var nom1 = obtenerNombreLado(sala && sala.jugadores, 1);
-      var nom2 = obtenerNombreLado(sala && sala.jugadores, 2);
-      var modoTexto = String((sala && sala.modo) || modoSeleccionado || '1v1').toUpperCase();
-
-      var elModo = document.getElementById('etiquetaModo');
-      if (elModo) elModo.textContent = 'MARCADOR · ' + modoTexto;
-
-      var elNom1 = document.getElementById('nombreEq1');
-      var elNom2 = document.getElementById('nombreEq2');
-      elNom1.textContent = nom1;
-      elNom1.title = nom1;
-      elNom2.textContent = nom2;
-      elNom2.title = nom2;
-
-      document.getElementById('ptsEq1').textContent = pts.equipo1;
-      document.getElementById('ptsEq2').textContent = pts.equipo2;
-      renderFosforos('fosforosEq1', pts.equipo1, '#ef4444');
-      renderFosforos('fosforosEq2', pts.equipo2, '#3b82f6');
-
-      var marcadorEl = document.getElementById('marcadorTrucardo');
-      var metaEl = document.getElementById('metaPuntos');
-      var enBuenas = (pts.equipo1 >= 15 || pts.equipo2 >= 15);
-      marcadorEl.classList.toggle('en-buenas', enBuenas);
-      metaEl.textContent = enBuenas ? 'BUENAS · A 30' : 'MALAS · A 15';
-    }
-
-    function emitirCanto(tipo, nivel) {
-      if (!salaActualCodigo) return;
-      socket.emit('cantar', { codigo: salaActualCodigo, tipo: tipo, nivel: nivel });
-    }
-
-    function responderCanto(respuesta, nivelSubida) {
-      if (!salaActualCodigo) return;
-      socket.emit('responderCanto', {
-        codigo: salaActualCodigo,
-        respuesta: respuesta,
-        nivelSubida: nivelSubida || null
-      });
-    }
-
-    function agregarBotonCanto(cont, texto, claseExtra, onClick) {
-      var btn = document.createElement('button');
-      btn.className = 'btn-canto ' + (claseExtra || '');
-      btn.textContent = texto;
-      btn.onclick = onClick;
-      cont.appendChild(btn);
-    }
-
-    function renderBarraCantos(sala) {
-      var cont = document.getElementById('barraCantos');
-      cont.innerHTML = '';
-      if (!sala || sala.estado !== 'jugando') return;
-
-      var yo = (sala.jugadores || []).find(function(j) { return j.id === miSocketId; });
-      if (!yo) return;
-
-      var pendiente = sala.cantoPendiente || null;
-
-      if (pendiente) {
-        if (pendiente.respondeEquipo === yo.equipo) {
-          agregarBotonCanto(cont, '¡Quiero!', 'quiero', function() {
-            responderCanto('QUIERO', null);
-          });
-          agregarBotonCanto(cont, 'No quiero', 'no-quiero', function() {
-            responderCanto('NO_QUIERO', null);
-          });
-
-          if (pendiente.tipo === 'ENVIDO') {
-            var seq = Array.isArray(pendiente.secuencia) ? pendiente.secuencia : [pendiente.nivel];
-            var cantidadEnvidos = seq.filter(function(c) { return c === 'ENVIDO'; }).length;
-            var tieneRealEnvido = seq.indexOf('REAL_ENVIDO') !== -1;
-            var tieneFaltaEnvido = seq.indexOf('FALTA_ENVIDO') !== -1;
-
-            if (!tieneRealEnvido && !tieneFaltaEnvido && cantidadEnvidos < 2) {
-              agregarBotonCanto(cont, 'Envido', 'envido', function() {
-                responderCanto('SUBIR', 'ENVIDO');
-              });
-            }
-            if (!tieneRealEnvido && !tieneFaltaEnvido) {
-              agregarBotonCanto(cont, 'Real Envido', 'envido', function() {
-                responderCanto('SUBIR', 'REAL_ENVIDO');
-              });
-            }
-            if (!tieneFaltaEnvido) {
-              agregarBotonCanto(cont, 'Falta Envido', 'envido', function() {
-                responderCanto('SUBIR', 'FALTA_ENVIDO');
-              });
-            }
-          } else if (pendiente.tipo === 'TRUCO') {
-            if (pendiente.nivel === 'TRUCO') {
-              agregarBotonCanto(cont, 'Retruco', 'truco', function() {
-                responderCanto('SUBIR', 'RETRUCO');
-              });
-            } else if (pendiente.nivel === 'RETRUCO') {
-              agregarBotonCanto(cont, 'Vale Cuatro', 'truco', function() {
-                responderCanto('SUBIR', 'VALE_CUATRO');
-              });
-            }
-          }
-        }
-        return;
-      }
-
-      var esMiTurno = (sala.turnoId === miSocketId);
-      var puedeCantarEnvido = (!sala.mesa || sala.mesa.length <= 1) && !sala.envidoJugado;
-
-      if (esMiTurno && puedeCantarEnvido) {
-        agregarBotonCanto(cont, 'Envido', 'envido', function() {
-          emitirCanto('ENVIDO', 'ENVIDO');
-        });
-        agregarBotonCanto(cont, 'Real Envido', 'envido', function() {
-          emitirCanto('ENVIDO', 'REAL_ENVIDO');
-        });
-        agregarBotonCanto(cont, 'Falta Envido', 'envido', function() {
-          emitirCanto('ENVIDO', 'FALTA_ENVIDO');
-        });
-      }
-
-      var truco = sala.trucoActual || { nivel: null, ultimoCantoEquipo: null };
-      if (!truco.nivel) {
-        if (esMiTurno) {
-          agregarBotonCanto(cont, 'Truco', 'truco', function() {
-            emitirCanto('TRUCO', 'TRUCO');
-          });
-        }
-      } else if (esMiTurno && truco.ultimoCantoEquipo !== yo.equipo) {
-        if (truco.nivel === 'TRUCO') {
-          agregarBotonCanto(cont, 'Retruco', 'truco', function() {
-            emitirCanto('TRUCO', 'RETRUCO');
-          });
-        } else if (truco.nivel === 'RETRUCO') {
-          agregarBotonCanto(cont, 'Vale Cuatro', 'truco', function() {
-            emitirCanto('TRUCO', 'VALE_CUATRO');
-          });
-        }
-      }
-    }
-
-    function renderMano(mano, sala) {
-      var listaMano = mano || [];
-      var cont = document.getElementById('manoContainer');
-      cont.innerHTML = '';
-      var bloqueadoPorCanto = Boolean(sala && sala.cantoPendiente);
-
-      listaMano.forEach(function(carta, index) {
-        var naipe = crearElementoNaipe(carta, false);
-        if (bloqueadoPorCanto) {
-          naipe.classList.add('bloqueada');
-        }
-        naipe.onclick = function() {
-          if (bloqueadoPorCanto) return;
-          socket.emit('jugarCarta', { codigo: salaActualCodigo, indiceCarta: index });
-        };
-        cont.appendChild(naipe);
-      });
-    }
-
-    function crearSala() {
-      var nombre = document.getElementById('nombreInput').value.trim();
-      socket.emit('crearSala', { nombre: nombre, modo: modoSeleccionado });
-    }
-
-    function unirseSala() {
-      var codigo = document.getElementById('codigoInput').value.trim().toUpperCase();
-      var nombre = document.getElementById('nombreInput').value.trim();
-      socket.emit('unirseSala', { codigo: codigo, nombre: nombre });
-    }
-
-    function reiniciarPartida() {
-      if (!salaActualCodigo) return;
-      socket.emit('reiniciarPartida', { codigo: salaActualCodigo });
-    }
-
-    socket.on('connect', function() {
-      miSocketId = socket.id;
-      document.getElementById('estadoTurno').textContent = 'Conectado · Abrí Sala';
-      document.getElementById('infoSala').innerHTML = 'Estado: Conectado';
-    });
-
-    socket.on('connect_error', function(err) {
-      document.getElementById('estadoTurno').textContent = 'Sin servidor (' + (err.message || 'error') + ')';
-      document.getElementById('infoSala').innerHTML = 'No llega a ' + urlServidor;
-    });
-
-    socket.on('disconnect', function() {
-      document.getElementById('estadoTurno').textContent = 'Conectando...';
-      document.getElementById('infoSala').innerHTML = 'Estado: Desconectado';
-    });
-
-    socket.on('salaCreada', function(data) {
-      salaActualCodigo = data.codigo;
-      document.getElementById('codigoInput').value = data.codigo;
-      document.getElementById('btnDrawer').textContent = '☰ ' + data.codigo + ' (' + String(data.modo || '1v1').toUpperCase() + ')';
-    });
-
-    socket.on('unidoASala', function(data) {
-      salaActualCodigo = data.codigo;
-      document.getElementById('codigoInput').value = data.codigo;
-      document.getElementById('btnDrawer').textContent = '☰ ' + data.codigo + ' (' + String(data.modo || '1v1').toUpperCase() + ')';
-      document.getElementById('drawerSala').classList.add('oculto');
-      var marcador = document.getElementById('marcadorTrucardo');
-      if (marcador) marcador.style.opacity = '1';
-    });
-
-    socket.on('actualizarSala', function(sala) {
-      ultimaSala = sala;
-      salaActualCodigo = sala.codigo;
-      var modoLabel = String(sala.modo || '1v1').toUpperCase();
-      document.getElementById('btnDrawer').textContent = '☰ ' + sala.codigo + ' (' + modoLabel + ')';
-      actualizarMarcador(sala);
-      renderBarraCantos(sala);
-
-      var listaJugadores = (sala.jugadores || []).map(function(j) {
-        var marcaTurno = (j.id === sala.turnoId && sala.estado === 'jugando') ? ' ▶' : '';
-        return '• [Eq.' + j.equipo + '] ' + j.nombre + marcaTurno;
-      }).join('<br>');
-
-      document.getElementById('infoSala').innerHTML =
-        'Modo: ' + modoLabel + ' (' + (sala.jugadores ? sala.jugadores.length : 0) + '/' + (sala.maxJugadores || 2) + ') · ' + sala.estado.toUpperCase() + '<br>' + listaJugadores;
-
-      var turnoEl = document.getElementById('estadoTurno');
-      if (sala.estado === 'finalizada') {
-        var nomGanador = obtenerNombreLado(sala.jugadores, sala.ganadorEquipo || 1);
-        turnoEl.textContent = '¡Ganó ' + nomGanador + '!';
-      } else if (sala.cantoPendiente) {
-        var cp = sala.cantoPendiente;
-        var labelCanto = Array.isArray(cp.secuencia) && cp.secuencia.length > 0
-          ? cp.secuencia.map(function(x) { return x.replace(/_/g, ' '); }).join(' + ')
-          : cp.nivel.replace(/_/g, ' ');
-        turnoEl.textContent = (cp.respondeEquipo === obtenerMiEquipo(sala))
-          ? ('Te cantaron ' + labelCanto + '!')
-          : ('Esperando respuesta a ' + labelCanto + '...');
-      } else if (sala.estado !== 'jugando') {
-        var faltan = (sala.maxJugadores || 2) - (sala.jugadores ? sala.jugadores.length : 0);
-        turnoEl.textContent = 'Esperando ' + faltan + ' jugador(es)...';
-      } else if (sala.turnoId === miSocketId) {
-        turnoEl.textContent = '¡TU TURNO! Tocá una carta';
-      } else {
-        var jugadorTurno = (sala.jugadores || []).find(function(j) { return j.id === sala.turnoId; });
-        turnoEl.textContent = 'Turno de ' + (jugadorTurno ? jugadorTurno.nombre : 'rival');
-      }
-
-      renderMesaEscalonada(sala);
-
-      if (ultimaMano.length > 0) {
-        renderMano(ultimaMano, sala);
-      }
-    });
-
-    function obtenerMiEquipo(sala) {
-      var yo = (sala && sala.jugadores || []).find(function(j) { return j.id === miSocketId; });
-      return yo ? yo.equipo : null;
-    }
-
-    socket.on('repartirMano', function(mano) {
-      var listaMano = mano || [];
-      ultimaMano = listaMano;
-      var esRepartoNuevo = listaMano.length === 3 && cantidadManoAnterior === 0;
-      cantidadManoAnterior = listaMano.length;
-
-      if (esRepartoNuevo) {
-        dispararSacudidaReparto();
-      }
-
-      renderMano(listaMano, ultimaSala);
-      if (esRepartoNuevo) {
-        var naipes = document.querySelectorAll('#manoContainer .naipe');
-        naipes.forEach(function(naipe, index) {
-          naipe.classList.add('anim-repartir');
-          naipe.style.animationDelay = (index * 90) + 'ms';
-        });
-      }
-    });
-
-    socket.on('animacionCanto', function(data) {
-      dispararAnimacionCanto(data || {});
-    });
-
-    socket.on('avisoCanto', function(texto) {
-      var turnoEl = document.getElementById('estadoTurno');
-      if (turnoEl && texto) {
-        turnoEl.textContent = texto;
-      }
-    });
-
-    socket.on('errorSala', function(mensaje) {
-      alert(mensaje);
-    });
-
-    socket.on('jugadorSalio', function(mensaje) {
-      cantidadManoAnterior = 0;
-      ultimaMano = [];
-      ultimaSala = null;
-      document.getElementById('manoContainer').innerHTML = '';
-      document.getElementById('mesaContainer').innerHTML = '';
-      document.getElementById('barraCantos').innerHTML = '';
-      alert(mensaje);
-    });
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then(() => console.log('Service Worker registrado con éxito'))
-          .catch(err => console.log('Error al registrar Service Worker', err));
       });
     }
   </script>
