@@ -688,13 +688,14 @@
     });
 
     socket.on('salaCreada', function(data) {
-      salaActualCodigo = data.codigo;
-      document.getElementById('codigoSalaInput').value = data.codigo;
+      if (!data) return;
+      salaActualCodigo = data.codigo || '';
+      document.getElementById('codigoSalaInput').value = salaActualCodigo;
       document.getElementById('panelConexion').classList.add('oculto');
     });
 
     socket.on('tuMano', function(mano) {
-      ultimaMano = mano || [];
+      ultimaMano = Array.isArray(mano) ? mano : [];
       renderMano(ultimaMano, ultimaSala);
     });
 
@@ -711,22 +712,27 @@
     });
 
     socket.on('actualizarSala', function(sala) {
+      if (!sala || typeof sala !== 'object') return;
       ultimaSala = sala;
-      salaActualCodigo = sala.codigo;
+      if (sala.codigo) salaActualCodigo = sala.codigo;
 
-      if (sala && sala.estado === 'jugando') {
+      if (sala.estado === 'jugando') {
         var panelCon = document.getElementById('panelConexion');
         if (panelCon) panelCon.classList.add('oculto');
       }
 
-      document.getElementById('infoSala').textContent = 'SALA: ' + sala.codigo + ' (' + sala.modo + ')';
-      document.getElementById('puntosNos').textContent = sala.puntos.nosotros;
-      document.getElementById('puntosEllos').textContent = sala.puntos.ellos;
+      var jugadores = Array.isArray(sala.jugadores) ? sala.jugadores : [];
+      var cartasMesa = Array.isArray(sala.cartasMesa) ? sala.cartasMesa : [];
+      var puntos = sala.puntos || { nosotros: 0, ellos: 0 };
+
+      document.getElementById('infoSala').textContent = 'SALA: ' + (sala.codigo || '---') + ' (' + (sala.modo || '1v1') + ')';
+      document.getElementById('puntosNos').textContent = puntos.nosotros != null ? puntos.nosotros : 0;
+      document.getElementById('puntosEllos').textContent = puntos.ellos != null ? puntos.ellos : 0;
 
       var turnoTxt = 'Esperando jugadores...';
-      if (sala.estado === 'jugando' && sala.jugadores[sala.turnoIndex]) {
-        var jTurno = sala.jugadores[sala.turnoIndex];
-        turnoTxt = 'Turno de: ' + jTurno.nombre + (jTurno.id === miSocketId ? ' (VOS)' : '');
+      if (sala.estado === 'jugando' && jugadores[sala.turnoIndex]) {
+        var jTurno = jugadores[sala.turnoIndex];
+        turnoTxt = 'Turno de: ' + (jTurno.nombre || 'Jugador') + (jTurno.id === miSocketId ? ' (VOS)' : '');
       } else if (sala.estado === 'finalizada') {
         turnoTxt = 'Partida finalizada';
       }
@@ -734,27 +740,30 @@
 
       var listaJug = document.getElementById('listaJugadores');
       listaJug.innerHTML = '';
-      for (var i = 0; i < sala.jugadores.length; i++) {
-        var j = sala.jugadores[i];
+      for (var i = 0; i < jugadores.length; i++) {
+        var j = jugadores[i];
+        if (!j) continue;
         var item = document.createElement('div');
         item.className = 'jugador-item';
         var equipoLabel = j.equipo === 'nosotros' ? 'NOSOTROS' : 'ELLOS';
-        var manoLabel = j.seFueAlMazo ? ' · AL MAZO' : ' · ' + j.cartasRestantes + ' cartas';
-        item.textContent = j.nombre + ' [' + equipoLabel + ']' + manoLabel;
+        var cantCartas = j.cartasRestantes != null ? j.cartasRestantes : (Array.isArray(j.mano) ? j.mano.length : 0);
+        var manoLabel = j.seFueAlMazo ? ' · AL MAZO' : ' · ' + cantCartas + ' cartas';
+        item.textContent = (j.nombre || 'Jugador') + ' [' + equipoLabel + ']' + manoLabel;
         listaJug.appendChild(item);
       }
 
       var mesa = document.getElementById('cartasMesa');
       mesa.innerHTML = '';
-      for (var k = 0; k < sala.cartasMesa.length; k++) {
-        var jugada = sala.cartasMesa[k];
+      for (var k = 0; k < cartasMesa.length; k++) {
+        var jugada = cartasMesa[k];
+        if (!jugada || !jugada.carta) continue;
         var slot = document.createElement('div');
         slot.className = 'carta-jugada-slot';
 
         var naipeChico = crearElementoNaipe(jugada.carta, true);
         var etiqueta = document.createElement('div');
         etiqueta.className = 'carta-jugada-autor';
-        etiqueta.textContent = jugada.nombreJugador;
+        etiqueta.textContent = jugada.nombreJugador || '';
 
         slot.appendChild(naipeChico);
         slot.appendChild(etiqueta);
@@ -766,30 +775,31 @@
       var banner = document.getElementById('bannerCanto');
       var btnSi = document.getElementById('btnResponderSi');
       var btnNo = document.getElementById('btnResponderNo');
+      var puntosTruco = sala.puntosTruco != null ? sala.puntosTruco : 1;
 
       if (sala.cantoPendiente) {
         var cp = sala.cantoPendiente;
         var soyElQueCanto = (cp.porId === miSocketId);
         var miEquipo = null;
-        for (var m = 0; m < sala.jugadores.length; m++) {
-          if (sala.jugadores[m].id === miSocketId) {
-            miEquipo = sala.jugadores[m].equipo;
+        for (var m = 0; m < jugadores.length; m++) {
+          if (jugadores[m] && jugadores[m].id === miSocketId) {
+            miEquipo = jugadores[m].equipo;
             break;
           }
         }
         var esDeMiEquipo = (miEquipo && cp.equipo === miEquipo);
 
         if (esDeMiEquipo || soyElQueCanto) {
-          banner.textContent = 'Esperando respuesta a ' + cp.tipo.toUpperCase() + '...';
+          banner.textContent = 'Esperando respuesta a ' + String(cp.tipo || '').toUpperCase() + '...';
           btnSi.classList.add('oculto');
           btnNo.classList.add('oculto');
         } else {
-          banner.textContent = cp.porNombre + ' cantó ' + cp.tipo.toUpperCase() + ' (' + cp.puntosEnJuego + ' pts)';
+          banner.textContent = (cp.porNombre || 'Un jugador') + ' cantó ' + String(cp.tipo || '').toUpperCase() + ' (' + (cp.puntosEnJuego || 0) + ' pts)';
           btnSi.classList.remove('oculto');
           btnNo.classList.remove('oculto');
         }
       } else {
-        banner.textContent = 'Sin cantos pendientes · Truco en juego: ' + sala.puntosTruco + ' pts';
+        banner.textContent = 'Sin cantos pendientes · Truco en juego: ' + puntosTruco + ' pts';
         btnSi.classList.add('oculto');
         btnNo.classList.add('oculto');
       }
@@ -807,11 +817,11 @@
     });
 
     function renderMano(mano, sala) {
-      var listaMano = mano || [];
+      var listaMano = Array.isArray(mano) ? mano : [];
       var cont = document.getElementById('manoContainer');
       var bloqueadoPorCanto = Boolean(sala && sala.cantoPendiente);
 
-      var firmaActual = listaMano.map(function(c) { return c.numero + '-' + c.palo; }).join('|');
+      var firmaActual = listaMano.map(function(c) { return (c && c.numero ? c.numero : '') + '-' + (c && c.palo ? c.palo : ''); }).join('|');
       if (cont.dataset.firmaMano === firmaActual && cont.children.length === listaMano.length) {
         Array.prototype.forEach.call(cont.children, function(naipe) {
           naipe.classList.toggle('bloqueada', bloqueadoPorCanto);
@@ -823,6 +833,7 @@
       cont.innerHTML = '';
 
       listaMano.forEach(function(carta, index) {
+        if (!carta) return;
         var naipe = crearElementoNaipe(carta, false);
         if (bloqueadoPorCanto) {
           naipe.classList.add('bloqueada');
