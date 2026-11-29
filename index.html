@@ -35,7 +35,6 @@
       display: none !important;
     }
 
-    /* Barra superior */
     .barra-superior {
       position: sticky;
       top: 0;
@@ -59,7 +58,6 @@
       font-weight: 600;
     }
 
-    /* Panel conexión / menú */
     #panelConexion {
       position: fixed;
       top: 52px;
@@ -145,7 +143,6 @@
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    /* Botón flotante Menú */
     .btn-menu-flotante {
       position: fixed;
       right: 12px;
@@ -162,7 +159,6 @@
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
 
-    /* Contenedor principal de mesa */
     .mesa-container {
       max-width: 900px;
       margin: 14px auto 80px;
@@ -217,7 +213,6 @@
       border-radius: 999px;
     }
 
-    /* Cartas / Naipes */
     .mano-container {
       display: flex;
       justify-content: center;
@@ -289,7 +284,6 @@
       text-transform: uppercase;
     }
 
-    /* Controles de cantos */
     .panel-cantos {
       background: rgba(15, 23, 42, 0.9);
       color: #f8fafc;
@@ -322,10 +316,6 @@
       background: #d97706;
     }
 
-    .btn-canto.mazo {
-      background: #475569;
-    }
-
     .btn-resp-si {
       background: #16a34a;
       color: #ffffff;
@@ -353,7 +343,6 @@
       color: #fde68a;
     }
 
-    /* Banner animado de canto */
     #bannerCantoOverlay {
       position: fixed;
       inset: 0;
@@ -392,7 +381,6 @@
       color: #e2e8f0;
     }
 
-    /* Modal ganador */
     #modalGanador {
       position: fixed;
       inset: 0;
@@ -464,8 +452,8 @@
 
   <main class="mesa-container">
     <div class="marcador-bar">
-      <div>NOSOTROS: <span id="puntosNos" class="puntos-num">0</span></div>
-      <div>ELLOS: <span id="puntosEllos" class="puntos-num">0</span></div>
+      <div>EQUIPO 1: <span id="puntosEq1" class="puntos-num">0</span></div>
+      <div>EQUIPO 2: <span id="puntosEq2" class="puntos-num">0</span></div>
     </div>
 
     <section class="zona-mesa" id="cartasMesa"></section>
@@ -474,18 +462,17 @@
       <div id="bannerCanto" class="banner-estado">Sin cantos pendientes · Truco en juego: 1 pts</div>
 
       <div class="fila-botones">
-        <button type="button" id="btnResponderSi" class="btn-resp-si oculto" onclick="responderCanto(true)">QUIERO</button>
-        <button type="button" id="btnResponderNo" class="btn-resp-no oculto" onclick="responderCanto(false)">NO QUIERO</button>
+        <button type="button" id="btnResponderSi" class="btn-resp-si oculto" onclick="responderCanto('QUIERO')">QUIERO</button>
+        <button type="button" id="btnResponderNo" class="btn-resp-no oculto" onclick="responderCanto('NO_QUIERO')">NO QUIERO</button>
       </div>
 
       <div class="fila-botones">
-        <button type="button" class="btn-canto" onclick="cantar('envido')">Envido</button>
-        <button type="button" class="btn-canto" onclick="cantar('real_envido')">Real Envido</button>
-        <button type="button" class="btn-canto" onclick="cantar('falta_envido')">Falta Envido</button>
-        <button type="button" class="btn-canto truco" onclick="cantar('truco')">Truco</button>
-        <button type="button" class="btn-canto truco" onclick="cantar('retruco')">Retruco</button>
-        <button type="button" class="btn-canto truco" onclick="cantar('vale_cuatro')">Vale 4</button>
-        <button type="button" class="btn-canto mazo" onclick="irAlMazo()">Al Mazo</button>
+        <button type="button" class="btn-canto" onclick="cantar('ENVIDO', 'ENVIDO')">Envido</button>
+        <button type="button" class="btn-canto" onclick="cantar('ENVIDO', 'REAL_ENVIDO')">Real Envido</button>
+        <button type="button" class="btn-canto" onclick="cantar('ENVIDO', 'FALTA_ENVIDO')">Falta Envido</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('TRUCO', 'TRUCO')">Truco</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('TRUCO', 'RETRUCO')">Retruco</button>
+        <button type="button" class="btn-canto truco" onclick="cantar('TRUCO', 'VALE_CUATRO')">Vale 4</button>
       </div>
     </section>
 
@@ -506,7 +493,6 @@
     </div>
   </div>
 
-  <!-- SCRIPT DEL JUEGO DEL TRUCO (RESPETADO) -->
   <script>
     var urlServidor = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? ('http://' + (window.location.hostname || 'localhost') + ':3000')
@@ -519,7 +505,6 @@
     var modoSeleccionado = '1v1';
     var salaActualCodigo = '';
     var miSocketId = '';
-    var cantidadManoAnterior = 0;
     var ultimaSala = null;
     var ultimaMano = [];
     var timerBannerCanto = null;
@@ -588,7 +573,6 @@
       };
 
       img.src = rutas[0];
-
       div.appendChild(img);
       return div;
     }
@@ -647,24 +631,19 @@
       socket.emit('unirseSala', { codigo: codigoInput, nombre: nombre });
     }
 
-    function cantar(tipo) {
+    function cantar(tipo, nivel) {
       if (!salaActualCodigo) return;
-      socket.emit('cantar', { codigo: salaActualCodigo, tipo: tipo });
+      socket.emit('cantar', { codigo: salaActualCodigo, tipo: tipo, nivel: nivel });
     }
 
-    function responderCanto(acepta) {
+    function responderCanto(respuesta) {
       if (!salaActualCodigo) return;
-      socket.emit('responderCanto', { codigo: salaActualCodigo, acepta: acepta });
-    }
-
-    function irAlMazo() {
-      if (!salaActualCodigo) return;
-      socket.emit('irAlMazo', { codigo: salaActualCodigo });
+      socket.emit('responderCanto', { codigo: salaActualCodigo, respuesta: respuesta });
     }
 
     function pedirRevancha() {
       if (!salaActualCodigo) return;
-      socket.emit('pedirRevancha', { codigo: salaActualCodigo });
+      socket.emit('reiniciarPartida', { codigo: salaActualCodigo });
     }
 
     function toggleMenu() {
@@ -694,21 +673,21 @@
       document.getElementById('panelConexion').classList.add('oculto');
     });
 
-    socket.on('tuMano', function(mano) {
+    socket.on('unidoASala', function(data) {
+      if (!data) return;
+      salaActualCodigo = data.codigo || '';
+      document.getElementById('codigoSalaInput').value = salaActualCodigo;
+      document.getElementById('panelConexion').classList.add('oculto');
+    });
+
+    socket.on('repartirMano', function(mano) {
       ultimaMano = Array.isArray(mano) ? mano : [];
       renderMano(ultimaMano, ultimaSala);
     });
 
-    socket.on('eventoCanto', function(ev) {
+    socket.on('animacionCanto', function(ev) {
       if (!ev) return;
-      var quien = ev.porNombre || 'Un jugador';
-      if (ev.categoria === 'canto') {
-        mostrarBannerCanto(ev.texto || '¡CANTO!', 'Cantó ' + quien);
-      } else if (ev.categoria === 'respuesta') {
-        mostrarBannerCanto(ev.texto || 'RESPUESTA', 'Respondió ' + quien);
-      } else if (ev.categoria === 'mazo') {
-        mostrarBannerCanto('SE FUE AL MAZO', quien + ' se fue al mazo');
-      }
+      mostrarBannerCanto(ev.titulo || '¡CANTO!', ev.subtitulo || '');
     });
 
     socket.on('actualizarSala', function(sala) {
@@ -722,17 +701,21 @@
       }
 
       var jugadores = Array.isArray(sala.jugadores) ? sala.jugadores : [];
-      var cartasMesa = Array.isArray(sala.cartasMesa) ? sala.cartasMesa : [];
-      var puntos = sala.puntos || { nosotros: 0, ellos: 0 };
+      var mesaCartas = Array.isArray(sala.mesa) ? sala.mesa : [];
+      var puntos = sala.puntos || { equipo1: 0, equipo2: 0 };
 
       document.getElementById('infoSala').textContent = 'SALA: ' + (sala.codigo || '---') + ' (' + (sala.modo || '1v1') + ')';
-      document.getElementById('puntosNos').textContent = puntos.nosotros != null ? puntos.nosotros : 0;
-      document.getElementById('puntosEllos').textContent = puntos.ellos != null ? puntos.ellos : 0;
+      document.getElementById('puntosEq1').textContent = puntos.equipo1 != null ? puntos.equipo1 : 0;
+      document.getElementById('puntosEq2').textContent = puntos.equipo2 != null ? puntos.equipo2 : 0;
 
       var turnoTxt = 'Esperando jugadores...';
-      if (sala.estado === 'jugando' && jugadores[sala.turnoIndex]) {
-        var jTurno = jugadores[sala.turnoIndex];
-        turnoTxt = 'Turno de: ' + (jTurno.nombre || 'Jugador') + (jTurno.id === miSocketId ? ' (VOS)' : '');
+      if (sala.estado === 'jugando') {
+        var jTurno = jugadores.find(function(j) { return j && j.id === sala.turnoId; });
+        if (jTurno) {
+          turnoTxt = 'Turno de: ' + (jTurno.nombre || 'Jugador') + (jTurno.id === miSocketId ? ' (VOS)' : '');
+        } else {
+          turnoTxt = 'Partida en curso';
+        }
       } else if (sala.estado === 'finalizada') {
         turnoTxt = 'Partida finalizada';
       }
@@ -745,17 +728,16 @@
         if (!j) continue;
         var item = document.createElement('div');
         item.className = 'jugador-item';
-        var equipoLabel = j.equipo === 'nosotros' ? 'NOSOTROS' : 'ELLOS';
-        var cantCartas = j.cartasRestantes != null ? j.cartasRestantes : (Array.isArray(j.mano) ? j.mano.length : 0);
-        var manoLabel = j.seFueAlMazo ? ' · AL MAZO' : ' · ' + cantCartas + ' cartas';
-        item.textContent = (j.nombre || 'Jugador') + ' [' + equipoLabel + ']' + manoLabel;
+        var eqLabel = j.equipo === 1 ? 'EQUIPO 1' : 'EQUIPO 2';
+        var cantCartas = j.cantidadCartas != null ? j.cantidadCartas : 0;
+        item.textContent = (j.nombre || 'Jugador') + ' [' + eqLabel + '] · ' + cantCartas + ' cartas';
         listaJug.appendChild(item);
       }
 
       var mesa = document.getElementById('cartasMesa');
       mesa.innerHTML = '';
-      for (var k = 0; k < cartasMesa.length; k++) {
-        var jugada = cartasMesa[k];
+      for (var k = 0; k < mesaCartas.length; k++) {
+        var jugada = mesaCartas[k];
         if (!jugada || !jugada.carta) continue;
         var slot = document.createElement('div');
         slot.className = 'carta-jugada-slot';
@@ -763,7 +745,7 @@
         var naipeChico = crearElementoNaipe(jugada.carta, true);
         var etiqueta = document.createElement('div');
         etiqueta.className = 'carta-jugada-autor';
-        etiqueta.textContent = jugada.nombreJugador || '';
+        etiqueta.textContent = jugada.nombre || '';
 
         slot.appendChild(naipeChico);
         slot.appendChild(etiqueta);
@@ -775,26 +757,19 @@
       var banner = document.getElementById('bannerCanto');
       var btnSi = document.getElementById('btnResponderSi');
       var btnNo = document.getElementById('btnResponderNo');
-      var puntosTruco = sala.puntosTruco != null ? sala.puntosTruco : 1;
+      var puntosTruco = (sala.trucoActual && sala.trucoActual.puntos != null) ? sala.trucoActual.puntos : 1;
 
       if (sala.cantoPendiente) {
         var cp = sala.cantoPendiente;
-        var soyElQueCanto = (cp.porId === miSocketId);
-        var miEquipo = null;
-        for (var m = 0; m < jugadores.length; m++) {
-          if (jugadores[m] && jugadores[m].id === miSocketId) {
-            miEquipo = jugadores[m].equipo;
-            break;
-          }
-        }
-        var esDeMiEquipo = (miEquipo && cp.equipo === miEquipo);
+        var miJugador = jugadores.find(function(jug) { return jug && jug.id === miSocketId; });
+        var meTocaResponder = Boolean(miJugador && miJugador.equipo === cp.respondeEquipo);
 
-        if (esDeMiEquipo || soyElQueCanto) {
-          banner.textContent = 'Esperando respuesta a ' + String(cp.tipo || '').toUpperCase() + '...';
+        if (!meTocaResponder) {
+          banner.textContent = 'Esperando respuesta a ' + String(cp.nivel || cp.tipo || '').replace(/_/g, ' ') + '...';
           btnSi.classList.add('oculto');
           btnNo.classList.add('oculto');
         } else {
-          banner.textContent = (cp.porNombre || 'Un jugador') + ' cantó ' + String(cp.tipo || '').toUpperCase() + ' (' + (cp.puntosEnJuego || 0) + ' pts)';
+          banner.textContent = 'Te cantaron ' + String(cp.nivel || cp.tipo || '').replace(/_/g, ' ') + ' · ¿Querés?';
           btnSi.classList.remove('oculto');
           btnNo.classList.remove('oculto');
         }
@@ -805,11 +780,8 @@
       }
 
       var modalGanador = document.getElementById('modalGanador');
-      if (sala.estado === 'finalizada' && sala.ganador) {
-        var txtGanador = sala.ganador === 'nosotros'
-          ? '¡GANÓ EQUIPO NOSOTROS!'
-          : '¡GANÓ EQUIPO ELLOS!';
-        document.getElementById('textoGanador').textContent = txtGanador;
+      if (sala.estado === 'finalizada' && sala.ganadorEquipo) {
+        document.getElementById('textoGanador').textContent = '¡GANÓ EQUIPO ' + sala.ganadorEquipo + '!';
         modalGanador.classList.remove('oculto');
       } else {
         modalGanador.classList.add('oculto');
@@ -821,7 +793,10 @@
       var cont = document.getElementById('manoContainer');
       var bloqueadoPorCanto = Boolean(sala && sala.cantoPendiente);
 
-      var firmaActual = listaMano.map(function(c) { return (c && c.numero ? c.numero : '') + '-' + (c && c.palo ? c.palo : ''); }).join('|');
+      var firmaActual = listaMano.map(function(c) {
+        return (c && c.numero != null ? c.numero : '') + '-' + (c && c.palo ? c.palo : '');
+      }).join('|');
+
       if (cont.dataset.firmaMano === firmaActual && cont.children.length === listaMano.length) {
         Array.prototype.forEach.call(cont.children, function(naipe) {
           naipe.classList.toggle('bloqueada', bloqueadoPorCanto);
